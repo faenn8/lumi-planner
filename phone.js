@@ -1,0 +1,32 @@
+// Reminders on a phone, through the ntfy app. They are handed to ntfy up to three days ahead,
+// so they arrive even when this computer is off. Off until the user turns it on.
+const { randomInt, createHash } = require('node:crypto');
+const MAX_AHEAD = 71 * 36e5; // ntfy accepts at most 3 days
+const newTopic = () => 'lumi-' + [0, 1, 2].map(() => Array.from({ length: 4 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[randomInt(31)]).join('')).join('-'); // the topic works like a password
+const hash = s => createHash('sha256').update(s).digest('hex').slice(0, 24);
+
+function create({ base, load, save, fetch, now = Date.now }) {
+  let sent = load() || {}, next = null, running = null; // sent: what ntfy is holding, by id
+  const call = async (url, o) => { const r = await fetch(url, { ...o, signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error('ntfy answered ' + r.status); };
+  const post = (topic, m) => call(base + '/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic, tags: ['crescent_moon'], ...m }) });
+  async function pass({ topic, hide, list }) {
+    const want = new Map();
+    for (const r of list) if (r.at - now() < MAX_AHEAD) want.set(hash(topic + r.key), { at: r.at, title: hide ? 'Lumi' : r.title, message: hide ? 'You have something coming up.' : r.body });
+    for (const id of Object.keys(sent)) {
+      if (sent[id].at <= now()) { if (sent[id].at < now() - 864e5) { delete sent[id]; save(sent); } } // delivered: remember it for a day so it is not sent twice
+      else if (!want.has(id)) { await call(`${base}/${sent[id].topic}/${id}`, { method: 'DELETE' }); delete sent[id]; save(sent); }
+    }
+    for (const [id, m] of [...want].sort((a, b) => a[1].at - b[1].at)) {
+      const sig = hash(JSON.stringify(m)), wait = m.at - now();
+      if (sent[id]?.sig === sig || wait <= 0) continue;
+      await post(topic, { title: m.title, message: m.message, sequence_id: id, ...(wait > 12000 ? { delay: String(Math.floor(m.at / 1000)) } : {}) });
+      sent[id] = { at: m.at, sig, topic }; save(sent);
+    }
+  }
+  return {
+    // one pass at a time; whatever failed is tried again on the next call
+    sync(job) { next = job; return running ||= (async () => { try { while (next) { const j = next; next = null; await pass(j); } return ''; } catch (e) { next = null; return String(e.message || e); } finally { running = null; } })(); },
+    async test(topic) { try { await post(topic, { title: 'Hello from Lumi', message: 'Your phone is connected.' }); return ''; } catch (e) { return String(e.message || e); } }
+  };
+}
+module.exports = { create, newTopic };

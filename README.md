@@ -1,6 +1,6 @@
 # Lumi
 
-ADHD-barát élettervező 2027-re, Windowsra: sötét, kártyás vezérlőpult, rózsaszínben. Internet és fiók nélkül működik.
+ADHD-barát élettervező 2027-re, Windowsra: sötét, kártyás vezérlőpult, rózsaszínben. Fiók nélkül működik, internet pedig csak a telefonos emlékeztetőkhöz kell.
 
 ![Today](docs/today.png)
 
@@ -18,6 +18,7 @@ ADHD-barát élettervező 2027-re, Windowsra: sötét, kártyás vezérlőpult, 
 - **My 2027:** életkerék és az év pixelekben. **Maps:** buborékos gondolattérkép.
 - **Mappák:** víziótábla, könyvtár, rutinok, pénz, egészség, személyes, vásárlás, és ha kell, tartalom és hit.
 - **Windows-értesítések:** tíz perccel előbb, és amikor készülődni kell. Ehhez az app az óra mellett fut tovább.
+- **Emlékeztetők a telefonra:** az ingyenes ntfy appon keresztül, kikapcsolt gépnél is, legfeljebb három napra előre. Alapból ki van kapcsolva.
 - **Ctrl + Shift + Space:** bárhonnan felugrik egy kis ablak, beírod a gondolatot, Enter, és mész tovább.
 
   ![Capture](docs/capture.png)
@@ -29,7 +30,7 @@ ADHD-barát élettervező 2027-re, Windowsra: sötét, kártyás vezérlőpult, 
 
 ## Hol vannak az adataim?
 
-Csak a gépeden, a `%APPDATA%\Lumi` mappában. Ha korábban a Pinknight nevű változatot használtad, az első indulás átmásolja az adataidat, és a régi mappát is meghagyja. Naponta készül másolat, az utolsó 14 marad meg. Semmi nem kerül fel az internetre, és ebben a tárolóban sincs személyes adat. A mentésfájl a fotókat nem tartalmazza; azok a `photos` mappában vannak.
+Csak a gépeden (a telefonos emlékeztetők kivételével, ha bekapcsolod őket), a `%APPDATA%\Lumi` mappában. Ha korábban a Pinknight nevű változatot használtad, az első indulás átmásolja az adataidat, és a régi mappát is meghagyja. Naponta készül másolat, az utolsó 14 marad meg. A telefonos emlékeztetők az ntfy.sh szerverén mennek át; elrejthető, hogy miről szólnak. Más nem kerül fel az internetre, és ebben a tárolóban sincs személyes adat. A mentésfájl a fotókat nem tartalmazza; azok a `photos` mappában vannak.
 
 ## Fejlesztés
 
@@ -45,6 +46,7 @@ Egy `v1.0.1` formájú címke feltöltése automatikusan új kiadást készít.
 
 | Hely | Mi van benne |
 |---|---|
+| `phone.js` | emlékeztetők küldése a telefonra |
 | `main.js`, `preload.js` | ablak, fájlok, értesítések |
 | `app/` | a felület; `lib.js` a dátumlogika |
 | `test/` | tesztek |

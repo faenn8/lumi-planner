@@ -2,7 +2,7 @@
 {
 /* ---------- helpers ---------- */
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const {pad,iso,dt,add,diff,monday,occurs,nextDue,parse,reminders}=lib,today=()=>iso(new Date());
+const {pad,iso,dt,add,diff,monday,occurs,nextDue,parse,reminders,upcoming}=lib,today=()=>iso(new Date());
 const fmt=(s,o)=>dt(s).toLocaleDateString('en-GB',o), short=s=>fmt(s,{day:'numeric',month:'short'}), long=s=>fmt(s,{weekday:'long',day:'numeric',month:'long'});
 const near=s=>{const n=diff(today(),s);return n===0?'Today':n===1?'Tomorrow':n===-1?'Yesterday':fmt(s,{weekday:'short',day:'numeric',month:'short'})};
 const mins=m=>m<60?m+' min':Math.floor(m/60)+' h'+(m%60?' '+m%60+' min':'');
@@ -51,7 +51,7 @@ async function save(){ // one write at a time; the newest state always wins
   if(saving){again=true;return}saving=true;
   do{again=false;try{await api.save(Object.fromEntries(S));if(failed){failed=false;say('')}}catch{failed=true;say('Your last changes could not be saved to disk.',['retry','Try again'])}}while(again);
   saving=false}
-function put(ch,msg){const prev=ch.map(([id])=>[id,S.get(id)||null]);for(const[id,d]of ch)d?S.set(id,d):S.delete(id);save();if(msg){undo=prev;toast(msg,true)}render()}
+function put(ch,msg){const prev=ch.map(([id])=>[id,S.get(id)||null]);for(const[id,d]of ch)d?S.set(id,d):S.delete(id);save();if(msg){undo=prev;toast(msg,true)}render();phoneSoon()}
 let tt;function toast(m,u){$('toast').firstChild.textContent=m;$('toast').lastChild.hidden=!u;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,7000)}
 let n0=0;const newId=k=>k+'-'+Date.now().toString(36)+(n0++).toString(36)+Math.random().toString(36).slice(2,5);
 const patch=(id,o)=>[id,{...doc(id),...o}];
@@ -176,7 +176,9 @@ faith(){const t=sub.faith||'v';return head('be still','My <i>faith</i>','',btn('
 setup(){const s=set_(),f=(k,l,x='')=>`<label class="f">${l}<input id="s_${k}" data-f="settings|${k}" value="${esc(s[k])}" ${x}></label>`,c=(a,on_,l,h)=>`<li><label><input type="checkbox" data-a="${a}" ${on_?'checked':''}><span>${l}<span class="sm dim" style="display:block">${h}</span></span></label></li>`;
   return head('make it yours','My <i>settings</i>')+`<div class="cols"><div class="g" style="gap:20px">${card('Look',`<div class="row" role="group" aria-label="Look">${btn('look','night','Pink at night','',`aria-pressed="${s.look==='night'}"`)}${btn('look','pink','Bright pink','',`aria-pressed="${s.look==='pink'}"`)}</div>`)}${card('Names and numbers',f('name','What should I call you?','maxlength="40"')+f('title','Planner name','maxlength="40"')+f('sign','Money sign','maxlength="5"')+f('water','Glasses of water a day','type="number" min="1" max="16"')+f('move','Minutes of moving a day','type="number" min="5" max="300"'))}
   ${card('Reminders and Windows',`<ul>${c('ring',s.ring,'Remind me about fixed times','Ten minutes before, and when it’s time to get ready. Bills on the day they’re due.')}${c('ptray',pref.tray,'Keep running when I close the window','Needed for reminders. It sits by the clock.')}${c('pauto',pref.autostart,'Start with Windows','Opens quietly in the background.')}</ul><p class="sm">${pref.hotkey?'Press Ctrl + Shift + Space anywhere and a small window opens for your thought.':'Another program is using Ctrl + Shift + Space. Right-click the Lumi icon by the clock to catch a thought instead.'}</p>${btn('ping','','Send a test reminder')}`)}
-  ${card('Your data',`<p>Everything stays in one file on this computer. A copy is made each day you open the app, and the last 14 are kept. Photos are in the data folder, not in the backup file.</p><div class="row">${btn('expo','','Save a backup')}${btn('impo','','Open a backup')}${btn('fold_','','Open data folder')}</div><p class="sm dim">Lumi ${esc(pref.version||'')}</p>`)}</div>
+  ${card('Phone',`<ul>${c('phone',pref.phone,'Send reminders to my phone too','Uses ntfy, a free app. They arrive even when this computer is off, up to three days ahead.')}${pref.phone?c('phoneHide',pref.phoneHide,'Keep the details private','Your phone only says that something is coming up, not what.'):''}</ul>
+    ${pref.phone?`<ol class="steps"><li>Install <b>ntfy</b> from the App Store and allow notifications.</li><li>Tap <b>+</b> and type this code as the topic:<div class="row"><code id="topic">${esc(pref.phoneTopic)}</code>${btn('phoneCopy','','Copy')}</div></li><li>${btn('phoneTest','','Send a test to my phone','go')}</li></ol><p class="sm dim">Treat the code like a password: anyone who has it can read these reminders. They pass through the ntfy.sh server.</p>${phoneErr?'<p class="sm" role="status">ntfy can’t be reached right now. Lumi keeps trying every minute.</p>':''}`:''}`)}
+  ${card('Your data',`<p>Everything stays in one file on this computer${pref.phone?', except the reminders sent to your phone':''}. A copy is made each day you open the app, and the last 14 are kept. Photos are in the data folder, not in the backup file.</p><div class="row">${btn('expo','','Save a backup')}${btn('impo','','Open a backup')}${btn('fold_','','Open data folder')}</div><p class="sm dim">Lumi ${esc(pref.version||'')}</p>`)}</div>
   ${card('Folders',`<p>Click a pattern to change it. Untick folders you don’t need; nothing inside is deleted.</p><ul><li><span class="grow">Today banner</span><button data-a="pat" data-id="banner" class="${pat('banner')}" aria-label="Change banner pattern" style="width:64px"></button></li>${FOLD.map(([k,t])=>`<li><label><input type="checkbox" data-a="fold" data-id="${k}" ${s.off.includes(k)?'':'checked'}>${t}</label><button data-a="pat" data-id="${k}" class="${pat(k)}" aria-label="Change pattern for ${t}" style="width:64px"></button></li>`).join('')}</ul>`)}</div>`}
 };
 function verse(){const v=all('verse'),x=v[Math.abs(diff('2027-01-01',today()))%v.length];return `<section class="card raspc"><p class="tag" style="color:#ffd3e2">verse of the day</p><h2><i>${esc(x.text)}</i></h2><p>${esc(x.ref)}</p></section>`}
@@ -240,6 +242,8 @@ const A={
   nodeDel(i){const m=doc(mapId),gone=new Set([i]);nodeId=m.nodes.find(x=>x.i===i).p;for(let n=-1;n!==gone.size;){n=gone.size;for(const x of m.nodes)if(gone.has(x.p))gone.add(x.i)}m.nodes=m.nodes.filter(x=>!gone.has(x.i));put([[mapId,m]],gone.size>1?gone.size+' bubbles removed':'Bubble removed')},
   look(v){put([['settings',{...set_(),k:'settings',look:v}]])},ring(){const s=set_();put([['settings',{...s,k:'settings',ring:!s.ring}]])},
   async ptray(){pref=await api.prefs({tray:!pref.tray});render(true)},async pauto(){pref=await api.prefs({autostart:!pref.autostart});render(true)},
+  async phone(){pref=await api.prefs({phone:!pref.phone});render(true);await phoneSync()},async phoneHide(){pref=await api.prefs({phoneHide:!pref.phoneHide});render(true);await phoneSync()},
+  async phoneCopy(){await api.copy(pref.phoneTopic);toast('Code copied')},async phoneTest(){const e=await api.phoneTest();toast(e?'That didn’t go through. Check your internet connection and try again.':'Sent. It should reach your phone in a few seconds.')},
   ping(){api.notify('Hello from Lumi','Reminders work. That’s all.')},fold_(){api.folder()},
   async expo(){try{if(await api.export(Object.fromEntries(S)))toast('Backup saved')}catch{toast('The backup could not be saved')}},
   async impo(){let x;try{x=await api.import()}catch{return toast('That file is not a Lumi backup')}if(!x)return;
@@ -302,16 +306,22 @@ const rung=new Set(ls.get('lumi-rung')||[]);
 function remind(){if(!ready||!set_().ring)return;const now=new Date(),L=reminders(dates(),now).filter(r=>!dd(r.key.split('|')[1]).ev.includes(r.key.split('|')[0]));
   if(now.getHours()>=9)for(const b of due().filter(b=>b.day===today()))L.push({key:b.id+'|'+b.day+'|bill',title:b.text+' is due today',body:cash(b.amount)});
   for(const r of L)if(!rung.has(r.key)){rung.add(r.key);ls.set('lumi-rung',[...rung].slice(-300));api.notify(r.title,r.body)}}
+// the phone gets the next three days in advance; ticking off, moving or deleting something takes its reminder back
+let phoneT,phoneErr='';const phoneSoon=()=>{clearTimeout(phoneT);phoneT=setTimeout(phoneSync,800)};
+async function phoneSync(){if(!ready||!pref.phoneTopic)return;const now=new Date(),L=!set_().ring?[]:upcoming(dates(),now,71).filter(r=>!dd(r.key.split('|')[1]).ev.includes(r.key.split('|')[0]));
+  if(set_().ring)for(const b of due()){const at=dt(b.day);at.setHours(9,0);if(at>now&&at-now<71*36e5)L.push({key:b.id+'|'+b.day+'|bill',title:b.text+' is due today',body:cash(b.amount),at:+at})}
+  let e;try{e=await api.phoneSync(L.sort((a,b)=>a.at-b.at))}catch{e='failed'}
+  if(!!e!==!!phoneErr){phoneErr=e;if(tab==='setup')render()}}
 let lm=new Date().getMinutes(),ld=today();
 setInterval(()=>{if(timer.run){if(left()<=0){timer={left:0,run:false};saveT();drawT(true);beep();toast('Time’s up. Stop, stretch, or take 5 more.');if(!document.hasFocus())api.notify('Time’s up','Stop, stretch, or take 5 more.')}else drawT()}
-  const n=new Date().getMinutes();if(n!==lm){lm=n;remind();const d=today();if(d!==ld){if(cur===ld)cur=d;ld=d}if(tab==='today'&&ready)render()}},1000);
+  const n=new Date().getMinutes();if(n!==lm){lm=n;remind();phoneSync();const d=today();if(d!==ld){if(cur===ld)cur=d;ld=d}if(tab==='today'&&ready)render()}},1000);
 
 /* ---------- start ---------- */
 (async()=>{
   const v=location.hash.slice(1);if(PAGES.includes(v))tab=v;
   try{const r=await api.load();for(const[k,d]of Object.entries(r.data))S.set(k,d);pref=await api.prefs();ready=true;$('main').inert=false;say(r.note||'')}
   catch{return say('Your planner could not be opened. Close the app and start it again; nothing was changed.')}
-  render(true);remind();
+  render(true);remind();phoneSync();
   api.onThought(async(id,text)=>{put([[newId('task'),{k:'task',text,day:'',min:15,star:0,steps:[],done:false,at0:Date.now()}]],'Saved to Thoughts');
     while(saving)await new Promise(r=>setTimeout(r,20));api.thoughtSaved(id,!failed)});
   api.ready();

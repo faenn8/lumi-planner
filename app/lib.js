@@ -74,6 +74,18 @@ function reminders(events, now) {
   }
   return out;
 }
-const lib = { pad, iso, dt, add, diff, monday, weekday, occurs, nextDue, parse, reminders };
+// everything that should reach the phone in the next `hours`, with the moment it is due
+function upcoming(events, now, hours) {
+  const out = [], t0 = iso(now), end = +now + hours * 36e5;
+  for (let day = t0; +dt(day) < end + 864e5; day = add(day, 1)) for (const e of events) {
+    if (!e.time || !occurs(e, day)) continue;
+    const [h, m] = e.time.split(':').map(Number), at = dt(day); at.setHours(h, m);
+    for (const [kind, before, body] of [['soon', 10, `At ${e.time}. Ten minutes to go.`], ...(+e.prep > 10 ? [['ready', +e.prep, `Start getting ready now. It is at ${e.time}.`]] : [])]) {
+      const due = at - before * 6e4; if (due > +now && due < end) out.push({ key: [e.id, day, e.time, kind].join('|'), title: e.text, body, at: due });
+    }
+  }
+  return out;
+}
+const lib = { pad, iso, dt, add, diff, monday, weekday, occurs, nextDue, parse, reminders, upcoming };
 if (typeof module !== 'undefined') module.exports = lib; else root.lib = lib;
 })(typeof window === 'undefined' ? globalThis : window);

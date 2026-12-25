@@ -1,8 +1,9 @@
 // Opens the real app with an empty, temporary data folder and clicks through it. Run: npm run smoke
 import { _electron } from 'playwright-core';
-import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url';
+import fs from 'node:fs'; import http from 'node:http'; import os from 'node:os'; import path from 'node:path'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), data = fs.mkdtempSync(path.join(os.tmpdir(), 'lumi-')), shots = process.env.SHOTS;
-const open = async () => { const a = await _electron.launch({ ...(process.env.EXE ? { executablePath: process.env.EXE, args: [] } : { args: [root] }), env: { ...process.env, LUMI_DATA: data, LUMI_OLD: old } }), p = await a.firstWindow(); p.setDefaultTimeout(8000); p.on('pageerror', e => errors.push(e.message)); p.on('console', m => m.type() === 'error' && errors.push(m.text())); await p.waitForSelector('#main:not([inert])'); return [a, p]; };
+const pushed = [], ntfy = http.createServer((q, r) => { let b = ''; q.on('data', c => b += c).on('end', () => { pushed.push({ m: q.method, u: q.url, ...(b ? JSON.parse(b) : {}) }); r.end('{}'); }); }); await new Promise(r => ntfy.listen(0, '127.0.0.1', r)); // stands in for ntfy.sh
+const open = async () => { const a = await _electron.launch({ ...(process.env.EXE ? { executablePath: process.env.EXE, args: [] } : { args: [root] }), env: { ...process.env, LUMI_DATA: data, LUMI_OLD: old, LUMI_NTFY: `http://127.0.0.1:${ntfy.address().port}` } }), p = await a.firstWindow(); p.setDefaultTimeout(8000); p.on('pageerror', e => errors.push(e.message)); p.on('console', m => m.type() === 'error' && errors.push(m.text())); await p.waitForSelector('#main:not([inert])'); return [a, p]; };
 const old = fs.mkdtempSync(path.join(os.tmpdir(), 'lumi-old-')); // stands in for the folder of the version called Pinknight
 const errors = [], file = () => JSON.parse(fs.readFileSync(path.join(data, 'planner.json'), 'utf8')), kinds = k => Object.values(file()).filter(d => d.k === k);
 let [app, page] = await open();
@@ -45,6 +46,12 @@ try {
   assert.ok(kinds('task').some(t => t.text === 'call the bank <i>x</i>' && !t.day)); await page.click('#dlg [data-a=close]');
   await press(); await until(true); await cap.press('#t', 'Escape'); await until(false);
   await go('setup');
+  // reminders on the phone: nothing leaves before it is switched on, and switching off takes everything back
+  assert.equal(pushed.length, 0); await page.click('[data-a=phone]'); await page.waitForSelector('#topic'); await page.waitForTimeout(500);
+  const code = await page.textContent('#topic'), planned = pushed.filter(x => x.delay); assert.match(code, /^lumi-/); assert.ok(planned.length >= 2); assert.ok(planned.every(x => x.topic === code)); assert.ok(planned.some(x => x.title === 'dentist'));
+  await page.click('[data-a=phoneTest]'); await page.waitForSelector('text=It should reach your phone'); assert.ok(pushed.some(x => x.title === 'Hello from Lumi'));
+  if (shots) { await page.locator('#topic').scrollIntoViewIfNeeded(); await shot('phone'); }
+  const n = pushed.length; await page.click('[data-a=phone]'); await page.waitForTimeout(500); assert.equal(pushed.slice(n).filter(x => x.m === 'DELETE').length, planned.length);
   await page.click('[data-a=ptray]'); await page.waitForTimeout(150);
   const before = file(); await app.close();
   [app, page] = await open(); assert.deepEqual(file(), before); await page.waitForSelector('text=, Sam'); assert.equal(fs.readdirSync(path.join(data, 'backups')).length, 1);
@@ -54,4 +61,4 @@ try {
   fs.writeFileSync(path.join(data, 'planner.json'), JSON.stringify(before)); fs.rmSync(old, { recursive: true }); fs.cpSync(data, old, { recursive: true, filter: f => !/lockfile|Cache|Network|Storage/.test(f) }); for (const f of ['planner.json', 'prefs.json', 'photos', 'backups']) fs.rmSync(path.join(data, f), { recursive: true, force: true });
   [app, page] = await open(); await page.waitForSelector('text=, Sam'); assert.deepEqual(file(), before); assert.ok(fs.existsSync(path.join(old, 'planner.json'))); assert.equal(fs.readdirSync(path.join(data, 'photos')).length, 1);
   assert.deepEqual(errors, []); console.log('smoke test passed');
-} catch (e) { console.error(e); if (shots) await page.screenshot({ path: path.join(shots, 'fail.png') }).catch(() => {}); process.exitCode = 1; } finally { await app.evaluate(({ app }) => app.exit()).catch(() => {}); await new Promise(r => setTimeout(r, 1500)); try { for (const f of [data, old]) fs.rmSync(f, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { console.warn('Temporary folder left behind: ' + data); } }
+} catch (e) { console.error(e); if (shots) await page.screenshot({ path: path.join(shots, 'fail.png') }).catch(() => {}); process.exitCode = 1; } finally { ntfy.close(); await app.evaluate(({ app }) => app.exit()).catch(() => {}); await new Promise(r => setTimeout(r, 1500)); try { for (const f of [data, old]) fs.rmSync(f, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { console.warn('Temporary folder left behind: ' + data); } }

@@ -1,10 +1,11 @@
-const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, protocol, net, dialog, shell, globalShortcut, nativeImage, screen } = require('electron');
+const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, protocol, net, dialog, shell, globalShortcut, nativeImage, screen, clipboard } = require('electron');
 const path = require('node:path'), fs = require('node:fs'), { pathToFileURL } = require('node:url'), { randomUUID } = require('node:crypto');
 
 if (process.env.LUMI_DATA) app.setPath('userData', process.env.LUMI_DATA); // used by the tests
 const DIR = app.getPath('userData'), FILE = path.join(DIR, 'planner.json'), BACK = path.join(DIR, 'backups'), PHOTOS = path.join(DIR, 'photos'), PREFS = path.join(DIR, 'prefs.json');
 const APP = path.join(__dirname, 'app'), ICON = path.join(__dirname, 'build', 'icon.png'), HOTKEY = 'Control+Shift+Space';
 const OLD = process.env.LUMI_DATA ? process.env.LUMI_OLD : path.join(app.getPath('appData'), 'Pinknight'); // the app's first name
+const { create: createPhone, newTopic } = require('./phone');
 let win = null, cap = null, night = true, pageReady = false, waiting = [], tray = null, quitting = false, hotkeyOk = false;
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true } }]);
@@ -19,7 +20,7 @@ if (OLD && !fs.existsSync(FILE) && fs.existsSync(path.join(OLD, 'planner.json'))
   fs.mkdirSync(DIR, { recursive: true });
   for (const f of ['photos', 'backups', 'prefs.json', 'planner.json']) if (fs.existsSync(path.join(OLD, f))) fs.cpSync(path.join(OLD, f), path.join(DIR, f), { recursive: true });
 } catch {}
-let prefs = { tray: true, autostart: false, toldTray: false };
+let prefs = { tray: true, autostart: false, toldTray: false, phone: false, phoneHide: false, phoneTopic: '' };
 try { prefs = { ...prefs, ...readJson(PREFS) }; } catch {}
 function load() {
   if (!fs.existsSync(FILE)) return { data: {} };
@@ -37,6 +38,10 @@ function backup() { // one copy per day, the last 14 are kept
     fs.readdirSync(BACK).filter(x => /^planner-\d{4}-\d\d-\d\d\.json$/.test(x)).sort().slice(0, -14).forEach(x => fs.unlinkSync(path.join(BACK, x)));
   } catch {}
 }
+
+/* ---------- phone ---------- */
+const SENT = path.join(DIR, 'phone.json');
+const phone = createPhone({ base: (process.env.LUMI_DATA && process.env.LUMI_NTFY) || 'https://ntfy.sh', fetch: (...a) => net.fetch(...a), save: d => writeJson(SENT, d), load: () => { try { return readJson(SENT); } catch { return {}; } } });
 
 /* ---------- window ---------- */
 function show() { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
@@ -96,7 +101,14 @@ handle('ready', () => { pageReady = true; waiting.splice(0).forEach(f => f()); }
 handle('thought', t => { t = String(t).trim().slice(0, 300); if (!t) throw new Error('Empty'); return passOn(t); });
 handle('thoughtSaved', (id, good) => { saved.get(id)?.(good); });
 handle('closeCapture', putAway);
-handle('prefs', p => { if (plain(p)) { for (const k of ['tray', 'autostart']) if (typeof p[k] === 'boolean') prefs[k] = p[k]; writeJson(PREFS, prefs); applyPrefs(); } return { tray: prefs.tray, autostart: prefs.autostart, hotkey: hotkeyOk, version: app.getVersion() }; });
+handle('prefs', p => { if (plain(p)) { for (const k of ['tray', 'autostart', 'phone', 'phoneHide']) if (typeof p[k] === 'boolean') prefs[k] = p[k]; if (prefs.phone && !prefs.phoneTopic) prefs.phoneTopic = newTopic(); writeJson(PREFS, prefs); applyPrefs(); } return { phone: prefs.phone, phoneHide: prefs.phoneHide, phoneTopic: prefs.phoneTopic, tray: prefs.tray, autostart: prefs.autostart, hotkey: hotkeyOk, version: app.getVersion() }; });
+handle('phoneSync', list => {
+  if (!prefs.phoneTopic) return '';
+  if (!Array.isArray(list)) throw new Error('Bad list');
+  return phone.sync({ topic: prefs.phoneTopic, hide: prefs.phoneHide, list: prefs.phone ? list.slice(0, 100).map(r => ({ key: String(r.key).slice(0, 200), title: String(r.title).slice(0, 200), body: String(r.body).slice(0, 300), at: +r.at || 0 })) : [] });
+});
+handle('phoneTest', () => prefs.phone ? phone.test(prefs.phoneTopic) : 'Phone reminders are off');
+handle('copy', t => clipboard.writeText(String(t).slice(0, 200)));
 handle('folder', () => shell.openPath(DIR));
 handle('export', async data => { const r = await dialog.showSaveDialog(win, { defaultPath: 'lumi-backup.json', filters: [{ name: 'Lumi backup', extensions: ['json'] }] }); if (r.canceled) return false; fs.writeFileSync(r.filePath, JSON.stringify(data, null, 1)); return true; });
 handle('import', async () => { const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'Lumi backup', extensions: ['json'] }] }); return r.canceled ? null : readJson(r.filePaths[0]); });

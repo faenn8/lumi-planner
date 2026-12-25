@@ -41,3 +41,10 @@ test('reminders', () => {
   assert.deepEqual(at(15, 50), ['soon']); assert.deepEqual(at(16, 0), []);
   assert.equal(reminders([{ id: 'b', text: 'Late', day: '2027-01-06', time: '00:20', prep: 60 }], new Date(2027, 0, 5, 23, 21)).length, 1);
 });
+test('what the phone gets in advance', () => {
+  const e = [{ id: 'a', text: 'Dentist', day: '2027-01-05', time: '16:00', prep: 45, rep: '' }, { id: 'b', text: 'Pills', day: '2027-01-01', time: '08:00', rep: 'd' }, { id: 'c', text: 'All day', day: '2027-01-05', time: '' }];
+  const L = require('../app/lib.js').upcoming(e, new Date(2027, 0, 5, 9, 0), 71);
+  assert.deepEqual(L.filter(r => r.title === 'Dentist').map(r => r.at).sort(), [+new Date(2027, 0, 5, 15, 15), +new Date(2027, 0, 5, 15, 50)]);
+  assert.deepEqual(L.filter(r => r.title === 'Pills').map(r => new Date(r.at).getDate()), [6, 7, 8]);
+  assert.equal(L.length, 5);
+});
