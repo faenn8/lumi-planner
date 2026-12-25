@@ -5,8 +5,8 @@ if (process.env.LUMI_DATA) app.setPath('userData', process.env.LUMI_DATA); // us
 const DIR = app.getPath('userData'), FILE = path.join(DIR, 'planner.json'), BACK = path.join(DIR, 'backups'), PHOTOS = path.join(DIR, 'photos'), PREFS = path.join(DIR, 'prefs.json');
 const APP = path.join(__dirname, 'app'), ICON = path.join(__dirname, 'build', 'icon.png'), HOTKEY = 'Control+Shift+Space';
 const OLD = process.env.LUMI_DATA ? process.env.LUMI_OLD : path.join(app.getPath('appData'), 'Pinknight'); // the app's first name
-const { create: createPhone, newTopic } = require('./phone');
-let win = null, cap = null, night = true, pageReady = false, waiting = [], tray = null, quitting = false, hotkeyOk = false;
+const { create: createPhone, newTopic } = require('./phone'), lang = require('./app/lang.js'), { tr } = lang, { isHex } = require('./app/theme.js');
+let win = null, cap = null, look = { look: 'night' }, pageReady = false, waiting = [], tray = null, quitting = false, hotkeyOk = false;
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true } }]);
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -20,14 +20,17 @@ if (OLD && !fs.existsSync(FILE) && fs.existsSync(path.join(OLD, 'planner.json'))
   fs.mkdirSync(DIR, { recursive: true });
   for (const f of ['photos', 'backups', 'prefs.json', 'planner.json']) if (fs.existsSync(path.join(OLD, f))) fs.cpSync(path.join(OLD, f), path.join(DIR, f), { recursive: true });
 } catch {}
-let prefs = { tray: true, autostart: false, toldTray: false, phone: false, phoneHide: false, phoneTopic: '' };
+let prefs = { tray: true, autostart: false, toldTray: false, phone: false, phoneHide: false, phoneTopic: '', lang: '', paint: null };
 try { prefs = { ...prefs, ...readJson(PREFS) }; } catch {}
+if (!prefs.lang) try { prefs.lang = { 1038: 'hu', 1033: 'en', 1031: 'de' }[fs.readFileSync(path.join(path.dirname(process.execPath), 'language.txt'), 'latin1').trim()] || ''; } catch {} // what was picked in the installer
+lang.set(prefs.lang); // Hungarian unless something else was picked
+const frame = () => isHex(prefs.paint?.bg) && isHex(prefs.paint?.ink) ? prefs.paint : { bg: '#160611', ink: '#ffeaf2' };
 function load() {
   if (!fs.existsSync(FILE)) return { data: {} };
   try { return { data: readJson(FILE) }; } catch {
     fs.copyFileSync(FILE, path.join(DIR, `planner-damaged-${Date.now()}.json`));
-    for (const f of fs.existsSync(BACK) ? fs.readdirSync(BACK).sort().reverse() : []) try { return { data: readJson(path.join(BACK, f)), note: `Your planner file was damaged, so the backup ${f} was opened.` }; } catch {}
-    return { data: {}, note: 'Your planner file could not be read. A copy of it was kept in the data folder.' };
+    for (const f of fs.existsSync(BACK) ? fs.readdirSync(BACK).sort().reverse() : []) try { return { data: readJson(path.join(BACK, f)), note: tr('Your planner file was damaged, so the backup {0} was opened.', f) }; } catch {}
+    return { data: {}, note: tr('Your planner file could not be read. A copy of it was kept in the data folder.') };
   }
 }
 function backup() { // one copy per day, the last 14 are kept
@@ -47,11 +50,11 @@ const phone = createPhone({ base: (process.env.LUMI_DATA && process.env.LUMI_NTF
 function show() { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
 function capture() { // a small window on top of everything, so the shortcut always does something you can see
   if (cap) { if (cap.isVisible() && cap.isFocused()) return putAway(); return popUp(); }
-  cap = new BrowserWindow({ width: 560, height: 128, show: false, frame: false, resizable: false, maximizable: false, minimizable: false, skipTaskbar: true, alwaysOnTop: true, backgroundColor: '#160611', icon: ICON, title: 'Catch a thought',
+  cap = new BrowserWindow({ width: 560, height: 128, show: false, frame: false, resizable: false, maximizable: false, minimizable: false, skipTaskbar: true, alwaysOnTop: true, backgroundColor: frame().bg, icon: ICON, title: tr('Catch a thought'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false } });
   cap.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); cap.webContents.on('will-navigate', e => e.preventDefault());
   cap.on('blur', () => cap?.hide()); cap.on('closed', () => { cap = null; });
-  cap.webContents.once('did-finish-load', popUp);
+  cap.on('page-title-updated', e => e.preventDefault()); cap.webContents.once('did-finish-load', popUp);
   cap.loadURL('app://planner/capture.html');
 }
 // A window that is only hidden keeps the keyboard, so typing would go nowhere. Minimizing makes Windows hand it back
@@ -61,12 +64,12 @@ function popUp() {
   if (cap.isMinimized()) cap.restore(); // before measuring: a minimized window has no useful size
   const a = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea, [w, h] = cap.getSize();
   cap.setPosition(Math.round(a.x + (a.width - w) / 2), Math.round(a.y + a.height * .28 - h / 2));
-  cap.setOpacity(1); cap.show(); cap.focus(); cap.webContents.send('capture', night ? 'night' : 'pink');
+  cap.setOpacity(1); cap.show(); cap.focus(); cap.webContents.send('capture', look, lang.now());
 }
 function passOn(t) { return new Promise((ok, no) => { const id = randomUUID(), timer = setTimeout(() => { saved.delete(id); no(new Error('Not saved')); }, 5000); saved.set(id, good => { clearTimeout(timer); saved.delete(id); good ? ok() : no(new Error('Not saved')); }); const go = () => win.webContents.send('thought', id, t); pageReady ? go() : waiting.push(go); }); }
 const saved = new Map();
 function create() {
-  win = new BrowserWindow({ width: 1360, height: 900, minWidth: 940, minHeight: 600, show: false, backgroundColor: '#160611', icon: ICON, titleBarStyle: 'hidden', titleBarOverlay: { color: '#160611', symbolColor: '#ffeaf2', height: 36 },
+  win = new BrowserWindow({ width: 1360, height: 900, minWidth: 940, minHeight: 600, show: false, backgroundColor: frame().bg, icon: ICON, titleBarStyle: 'hidden', titleBarOverlay: { color: frame().bg, symbolColor: frame().ink, height: 36 },
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false } });
   win.loadURL('app://planner/index.html');
   win.once('ready-to-show', () => { if (!process.argv.includes('--hidden')) win.show(); });
@@ -76,7 +79,7 @@ function create() {
   win.on('close', e => {
     if (quitting || !prefs.tray || !tray) return;
     e.preventDefault(); win.hide();
-    if (!prefs.toldTray) { prefs.toldTray = true; writeJson(PREFS, prefs); notify('Lumi is still here', 'It stays by the clock so reminders reach you. Right-click the icon to quit.'); }
+    if (!prefs.toldTray) { prefs.toldTray = true; writeJson(PREFS, prefs); notify(tr('Lumi is still here'), tr('It stays by the clock so reminders reach you. Right-click the icon to quit.')); }
   });
 }
 const live = new Set();
@@ -84,8 +87,8 @@ function notify(title, body) { if (!Notification.isSupported()) return; const n 
 function applyPrefs() {
   if (prefs.tray && !tray) {
     tray = new Tray(nativeImage.createFromPath(ICON).resize({ width: 16, height: 16 })); tray.setToolTip('Lumi'); tray.on('click', () => show());
-    tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Lumi', click: () => show() }, { label: 'Catch a thought', click: () => capture() }, { type: 'separator' }, { label: 'Quit', click: () => { quitting = true; app.quit(); } }]));
   } else if (!prefs.tray && tray) { tray.destroy(); tray = null; }
+  tray?.setContextMenu(Menu.buildFromTemplate([{ label: tr('Open Lumi'), click: () => show() }, { label: tr('Catch a thought'), click: () => capture() }, { type: 'separator' }, { label: tr('Quit'), click: () => { quitting = true; app.quit(); } }]));
   if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: prefs.autostart, args: ['--hidden'] });
 }
 
@@ -96,22 +99,27 @@ handle('load', load);
 handle('save', data => { if (!plain(data)) throw new Error('Bad data'); writeJson(FILE, data); });
 handle('photo', bytes => { const b = Buffer.from(bytes); if (b.length > 8e6 || b[0] !== 0xff || b[1] !== 0xd8) throw new Error('Bad photo'); fs.mkdirSync(PHOTOS, { recursive: true }); const id = randomUUID(); fs.writeFileSync(path.join(PHOTOS, id + '.jpg'), b); return id; });
 handle('notify', notify);
-handle('theme', n => { night = !!n; win?.setTitleBarOverlay?.({ color: night ? '#160611' : '#ffe4ed', symbolColor: night ? '#ffeaf2' : '#43091f', height: 36 }); });
+handle('theme', p => {
+  if (!plain(p) || !isHex(p.bg) || !isHex(p.ink) || !plain(p.s)) throw new Error('Bad colours');
+  look = { look: String(p.s.look), mbg: String(p.s.mbg), mhot: String(p.s.mhot) };
+  win?.setTitleBarOverlay?.({ color: p.bg, symbolColor: p.ink, height: 36 }); win?.setBackgroundColor(p.bg); cap?.setBackgroundColor(p.bg);
+  if (prefs.paint?.bg !== p.bg || prefs.paint?.ink !== p.ink) { prefs.paint = { bg: p.bg, ink: p.ink }; writeJson(PREFS, prefs); } // so the next start opens in the right colour
+});
 handle('ready', () => { pageReady = true; waiting.splice(0).forEach(f => f()); });
 handle('thought', t => { t = String(t).trim().slice(0, 300); if (!t) throw new Error('Empty'); return passOn(t); });
 handle('thoughtSaved', (id, good) => { saved.get(id)?.(good); });
 handle('closeCapture', putAway);
-handle('prefs', p => { if (plain(p)) { for (const k of ['tray', 'autostart', 'phone', 'phoneHide']) if (typeof p[k] === 'boolean') prefs[k] = p[k]; if (prefs.phone && !prefs.phoneTopic) prefs.phoneTopic = newTopic(); writeJson(PREFS, prefs); applyPrefs(); } return { phone: prefs.phone, phoneHide: prefs.phoneHide, phoneTopic: prefs.phoneTopic, tray: prefs.tray, autostart: prefs.autostart, hotkey: hotkeyOk, version: app.getVersion() }; });
+handle('prefs', p => { if (plain(p)) { for (const k of ['tray', 'autostart', 'phone', 'phoneHide']) if (typeof p[k] === 'boolean') prefs[k] = p[k]; if (lang.NAMES.some(n => n[0] === p.lang)) { prefs.lang = p.lang; lang.set(p.lang); cap?.setTitle(tr('Catch a thought')); } if (prefs.phone && !prefs.phoneTopic) prefs.phoneTopic = newTopic(); writeJson(PREFS, prefs); applyPrefs(); } return { lang: lang.now(), phone: prefs.phone, phoneHide: prefs.phoneHide, phoneTopic: prefs.phoneTopic, tray: prefs.tray, autostart: prefs.autostart, hotkey: hotkeyOk, version: app.getVersion() }; });
 handle('phoneSync', list => {
   if (!prefs.phoneTopic) return '';
   if (!Array.isArray(list)) throw new Error('Bad list');
-  return phone.sync({ topic: prefs.phoneTopic, hide: prefs.phoneHide, list: prefs.phone ? list.slice(0, 100).map(r => ({ key: String(r.key).slice(0, 200), title: String(r.title).slice(0, 200), body: String(r.body).slice(0, 300), at: +r.at || 0 })) : [] });
+  return phone.sync({ topic: prefs.phoneTopic, hide: prefs.phoneHide, tr, list: prefs.phone ? list.slice(0, 100).map(r => ({ key: String(r.key).slice(0, 200), title: String(r.title).slice(0, 200), body: String(r.body).slice(0, 300), at: +r.at || 0 })) : [] });
 });
-handle('phoneTest', () => prefs.phone ? phone.test(prefs.phoneTopic) : 'Phone reminders are off');
+handle('phoneTest', () => prefs.phone ? phone.test(prefs.phoneTopic, tr) : 'Phone reminders are off');
 handle('copy', t => clipboard.writeText(String(t).slice(0, 200)));
 handle('folder', () => shell.openPath(DIR));
-handle('export', async data => { const r = await dialog.showSaveDialog(win, { defaultPath: 'lumi-backup.json', filters: [{ name: 'Lumi backup', extensions: ['json'] }] }); if (r.canceled) return false; fs.writeFileSync(r.filePath, JSON.stringify(data, null, 1)); return true; });
-handle('import', async () => { const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'Lumi backup', extensions: ['json'] }] }); return r.canceled ? null : readJson(r.filePaths[0]); });
+handle('export', async data => { const r = await dialog.showSaveDialog(win, { defaultPath: 'lumi-backup.json', filters: [{ name: tr('Lumi backup'), extensions: ['json'] }] }); if (r.canceled) return false; fs.writeFileSync(r.filePath, JSON.stringify(data, null, 1)); return true; });
+handle('import', async () => { const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: tr('Lumi backup'), extensions: ['json'] }] }); return r.canceled ? null : readJson(r.filePaths[0]); });
 
 app.on('second-instance', () => show());
 app.on('before-quit', () => { quitting = true; });

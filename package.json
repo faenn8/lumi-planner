@@ -1,7 +1,7 @@
 {
   "name": "lumi-planner",
   "productName": "Lumi",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "description": "A pink-at-night life planner for ADHD brains. Offline, private, one thing at a time.",
   "author": "faenn8",
   "license": "MIT",
@@ -9,7 +9,7 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/lib.test.js test/phone.test.js",
+    "test": "node --test test/lib.test.js test/phone.test.js test/theme.test.js test/lang.test.js",
     "smoke": "node test/smoke.mjs",
     "dist": "electron-builder --win --publish never"
   },
@@ -28,7 +28,14 @@
     },
     "nsis": {
       "oneClick": true,
-      "artifactName": "Lumi-Setup-${version}.${ext}"
+      "artifactName": "Lumi-Setup-${version}.${ext}",
+      "installerLanguages": [
+        "hu_HU",
+        "en_US",
+        "de_DE"
+      ],
+      "displayLanguageSelector": true,
+      "include": "build/installer.nsh"
     }
   },
   "devDependencies": {

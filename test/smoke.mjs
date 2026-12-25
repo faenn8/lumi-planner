@@ -6,6 +6,7 @@ const pushed = [], ntfy = http.createServer((q, r) => { let b = ''; q.on('data',
 const open = async () => { const a = await _electron.launch({ ...(process.env.EXE ? { executablePath: process.env.EXE, args: [] } : { args: [root] }), env: { ...process.env, LUMI_DATA: data, LUMI_OLD: old, LUMI_NTFY: `http://127.0.0.1:${ntfy.address().port}` } }), p = await a.firstWindow(); p.setDefaultTimeout(8000); p.on('pageerror', e => errors.push(e.message)); p.on('console', m => m.type() === 'error' && errors.push(m.text())); await p.waitForSelector('#main:not([inert])'); return [a, p]; };
 const old = fs.mkdtempSync(path.join(os.tmpdir(), 'lumi-old-')); // stands in for the folder of the version called Pinknight
 const errors = [], file = () => JSON.parse(fs.readFileSync(path.join(data, 'planner.json'), 'utf8')), kinds = k => Object.values(file()).filter(d => d.k === k);
+fs.writeFileSync(path.join(data, 'prefs.json'), '{"lang":"en"}'); // the long walk is in English; Hungarian and German follow at the end
 let [app, page] = await open();
 const go = id => page.click(`#side [data-id="${id}"]`), shot = async n => { if (shots) { await page.evaluate(() => document.getElementById('toast').hidden = true); await page.screenshot({ path: path.join(shots, n + '.png') }); } };
 const form = async o => { for (const k in o) { const f = page.locator('#f_' + k); if ((await f.evaluate(e => e.tagName)) === 'SELECT') await f.selectOption(o[k]); else await f.fill(o[k]); } await page.click('#dlg .go'); };
@@ -40,7 +41,7 @@ try {
   await go('today'); await page.click('[data-a=new][data-id=habit]');
   const press = () => app.evaluate(({ Menu }, x) => process.emit('lumi-test-capture'), 0);
   const opened = app.waitForEvent('window'); await press(); const cap = await opened; await cap.waitForSelector('#t');
-  const visible = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some(w => w.getTitle() === 'Catch a thought' && w.isVisible())), until = async v => { for (let i = 0; i < 40 && (await visible()) !== v; i++) await new Promise(r => setTimeout(r, 100)); assert.equal(await visible(), v); };
+  const visible = t => app.evaluate(({ BrowserWindow }, t) => BrowserWindow.getAllWindows().some(w => w.getTitle() === t && w.isVisible()), t), until = async (v, t = 'Catch a thought') => { for (let i = 0; i < 40 && (await visible(t)) !== v; i++) await new Promise(r => setTimeout(r, 100)); assert.equal(await visible(t), v); };
   await until(true); await cap.waitForTimeout(200); if (shots) await cap.screenshot({ path: path.join(shots, 'capture.png') });
   await cap.fill('#t', 'call the bank <i>x</i>'); await cap.press('#t', 'Enter'); await until(false);
   assert.ok(kinds('task').some(t => t.text === 'call the bank <i>x</i>' && !t.day)); await page.click('#dlg [data-a=close]');
@@ -51,17 +52,44 @@ try {
   const code = await page.textContent('#topic'), planned = pushed.filter(x => x.delay); assert.match(code, /^lumi-/); assert.ok(planned.length >= 2); assert.ok(planned.every(x => x.topic === code)); assert.ok(planned.some(x => x.title === 'dentist'));
   await page.click('[data-a=phoneTest]'); await page.waitForSelector('text=It should reach your phone'); assert.ok(pushed.some(x => x.title === 'Hello from Lumi'));
   if (shots) { await page.locator('#topic').scrollIntoViewIfNeeded(); await shot('phone'); }
-  const soon = new Date(Date.now() + 2 * 6e4), hm = [soon.getHours(), soon.getMinutes()].map(x => String(x).padStart(2, '0')).join(':');
-  await go('today'); await page.fill('#quickT', 'last minute thing ' + hm); await page.press('#quickT', 'Enter'); await page.waitForTimeout(1500);
+  await go('today'); await page.fill('#quickT', 'last minute thing in 2 minutes'); await page.press('#quickT', 'Enter'); await page.waitForTimeout(1500);
   const late = pushed.filter(x => x.title === 'last minute thing'); assert.equal(late.length, 1); assert.equal(late[0].delay, undefined); await go('setup');
   const n = pushed.length; await page.click('[data-a=phone]'); await page.waitForTimeout(500); assert.equal(pushed.slice(n).filter(x => x.m === 'DELETE').length, planned.length);
-  await page.click('[data-a=ptray]'); await page.waitForTimeout(150);
+  // "in 3 minutes", from the plan and from the bar at the top
+  await go('today'); await page.fill('#quickT', 'tea in 3 minutes'); await page.press('#quickT', 'Enter'); await page.fill('#capText', 'kenyér 20 perc múlva'); await page.press('#capText', 'Enter'); await page.waitForTimeout(200);
+  for (const t of ['tea', 'kenyér']) assert.ok(kinds('event').some(e => e.text === t && /^\d\d:\d\d$/.test(e.time)), t);
+  // folders: right-click, own colours, emoji, name, photo, reset
+  await page.click('#side [data-id=money]', { button: 'right' }); await page.fill('#fo_name', 'Piggy <i>bank</i>'); await page.fill('#fo_icon', '🐷🐷'); await page.click('[data-a=fown][data-id="2"]'); await page.locator('#fo_a').fill('#112233'); await page.locator('#fo_b').fill('#44ff88');
+  if (shots) await shot('folder'); await page.click('#fdlg .go'); await page.waitForTimeout(150); let st = file().settings.fold.money; assert.deepEqual([st.name, st.icon, st.t, st.a, st.b], ['Piggy <i>bank</i>', '🐷', 2, '#112233', '#44ff88']);
+  assert.match(await page.textContent('#side [data-id=money]'), /🐷Piggy <i>bank<\/i>/); assert.ok(await page.locator('#side [data-id=money] .fold.t2').count());
+  await page.click('#side [data-id=health]', { button: 'right' }); await page.click('[data-a=fpat][data-id="4"]'); await page.click('#fdlg .go'); await page.waitForTimeout(100); assert.equal(file().settings.pat.health, 4); assert.ok(await page.locator('#side [data-id=health] .fold.p4').count());
+  await page.click('#side [data-id=library]', { button: 'right' }); await page.setInputFiles('#fo_photo', path.join(root, 'build', 'icon.png')); await page.waitForSelector('text=Your photo is on it'); await page.click('#fdlg .go'); await page.waitForTimeout(100); assert.equal(file().settings.fold.library.t, 'photo'); assert.match(await page.locator('#side [data-id=library] .fold').evaluate(e => getComputedStyle(e).backgroundImage), /photo\//);
+  await page.click('#side [data-id=library]', { button: 'right' }); await page.click('[data-a=freset]'); await page.waitForTimeout(100); assert.equal(file().settings.fold.library, undefined);
+  // themes and shapes, then the other languages: every page must be fully translated and must fit
+  await go('setup'); for (const k of ['round', 'square', 'heart', 'folder']) { await page.click(`[data-a=shape][data-id=${k}]`); await page.waitForFunction(k => document.documentElement.dataset.shape === k, k); if (shots) await shot('shape-' + k); }
+  for (const k of ['sky', 'forest', 'graphite', 'lilac', 'sand', 'mint', 'mine']) { await go('setup'); await page.click(`[data-a=look][data-id=${k}]`); await page.waitForFunction(k => document.querySelector(`[data-a=look][data-id=${k}]`).ariaPressed === 'true' && document.documentElement.dataset.look === 'own', k); if (shots) { await go('today'); await shot('theme-' + k); } }
+  await go('setup'); await page.locator('#s_mbg').fill('#fff3c4'); await page.locator('#s_mhot').fill('#0055ff'); await page.waitForTimeout(150); assert.equal(file().settings.mbg, '#fff3c4'); assert.equal(await page.evaluate(() => document.documentElement.style.colorScheme), 'light'); if (shots) await shot('theme-mine2');
+  const flags = async () => page.evaluate(() => { const en = new Set(lang.T.filter(r => r[0] !== r[lang.now() === 'hu' ? 1 : 2] && /[a-z]{3}/i.test(r[0])).map(r => r[0])), own = new Set(lang.T.map(r => r[lang.now() === 'hu' ? 1 : 2])), out = [], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); while (w.nextNode()) { const t = w.currentNode.textContent.trim(); if (en.has(t) && !own.has(t) && !w.currentNode.parentElement.closest('script')) out.push(t); } for (const e of document.querySelectorAll('[placeholder],[aria-label],[title]')) for (const a of ['placeholder', 'aria-label', 'title']) if (en.has(e.getAttribute(a)) && !own.has(e.getAttribute(a))) out.push(a + ': ' + e.getAttribute(a)); return out; });
+  await page.click('[data-a=look][data-id=night]');
+  await page.click('#side [data-id=money]', { button: 'right' }); await page.fill('#fo_name', 'Malacpersely'); await page.click('#fdlg .go');
+  for (const l of ['de', 'hu']) {
+    await go('setup'); await page.click(`[data-a=lang][data-id=${l}]`); await page.waitForFunction(x => document.documentElement.lang === x, l);
+    for (const id of ['today', 'week', 'calendar', 'thoughts', 'year', 'maps', 'vision', 'library', 'habits', 'routines', 'money', 'health', 'personal', 'buys', 'setup']) { await go(id); assert.deepEqual(await flags(), [], l + ' ' + id); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), id + ' is too wide in ' + l); if (shots && l === 'hu' && ['today', 'setup', 'money', 'calendar', 'year'].includes(id)) await shot('hu-' + id); if (shots && l === 'de' && id === 'today') await shot('de-today'); }
+    for (const k of ['task', 'event', 'bill', 'money', 'budget', 'saving', 'habit', 'routine', 'since', 'map', 'book', 'vision', 'goal', 'bucket', 'person', 'trip', 'journal', 'wish', 'post', 'verse', 'prayer']) { await page.evaluate(k => { const b = document.createElement('button'); b.dataset.a = 'new'; b.dataset.id = k; document.getElementById('view').append(b); b.click(); }, k); assert.deepEqual(await flags(), [], l + ' form ' + k); await page.click('#dlg [data-a=close]'); }
+    await page.click('#side [data-id=money]', { button: 'right' }); assert.deepEqual(await flags(), [], l + ' folder form'); if (shots && l === 'hu') await shot('hu-folder'); await page.click('[data-a=fclose]');
+    assert.deepEqual(await page.evaluate(() => [...lang.missing]), []);
+  }
+  await press(); await until(true, 'Gondolat gyorsan'); await cap.waitForFunction(() => document.getElementById('s').textContent === 'Mentés'); if (shots) await cap.screenshot({ path: path.join(shots, 'capture-hu.png') });
+  await cap.fill('#t', 'mosás 10 perc múlva'); await cap.press('#t', 'Enter'); await until(false, 'Gondolat gyorsan'); assert.ok(kinds('event').some(e => e.text === 'mosás' && e.time));
+  await go('setup'); await page.click('[data-a=ptray]'); await page.waitForTimeout(150);
   const before = file(); await app.close();
   [app, page] = await open(); assert.deepEqual(file(), before); await page.waitForSelector('text=, Sam'); assert.equal(fs.readdirSync(path.join(data, 'backups')).length, 1);
   await app.close(); fs.writeFileSync(path.join(data, 'planner.json'), '{"broken'); // damaged file: the backup opens and nothing is thrown away
-  [app, page] = await open(); await page.waitForSelector('text=was damaged'); await page.waitForSelector('text=, Sam'); assert.ok(fs.readdirSync(data).some(f => f.startsWith('planner-damaged')));
+  [app, page] = await open(); await page.waitForSelector('text=megsérült'); await page.waitForSelector('text=, Sam'); assert.ok(fs.readdirSync(data).some(f => f.startsWith('planner-damaged')));
   await app.close(); // renamed app: the first start brings the old folder's data along and leaves the old folder alone
   fs.writeFileSync(path.join(data, 'planner.json'), JSON.stringify(before)); fs.rmSync(old, { recursive: true }); fs.cpSync(data, old, { recursive: true, filter: f => !/lockfile|Cache|Network|Storage/.test(f) }); for (const f of ['planner.json', 'prefs.json', 'photos', 'backups']) fs.rmSync(path.join(data, f), { recursive: true, force: true });
-  [app, page] = await open(); await page.waitForSelector('text=, Sam'); assert.deepEqual(file(), before); assert.ok(fs.existsSync(path.join(old, 'planner.json'))); assert.equal(fs.readdirSync(path.join(data, 'photos')).length, 1);
+  [app, page] = await open(); await page.waitForSelector('text=, Sam'); assert.deepEqual(file(), before); assert.ok(fs.existsSync(path.join(old, 'planner.json'))); assert.equal(fs.readdirSync(path.join(data, 'photos')).length, 2);
+  await app.close(); for (const f of fs.readdirSync(data)) fs.rmSync(path.join(data, f), { recursive: true, force: true }); fs.rmSync(path.join(old, 'planner.json')); // someone new: Hungarian from the first moment
+  [app, page] = await open(); await page.waitForSelector('text=Mai terv');
   assert.deepEqual(errors, []); console.log('smoke test passed');
 } catch (e) { console.error(e); if (shots) await page.screenshot({ path: path.join(shots, 'fail.png') }).catch(() => {}); process.exitCode = 1; } finally { ntfy.close(); await app.evaluate(({ app }) => app.exit()).catch(() => {}); await new Promise(r => setTimeout(r, 1500)); try { for (const f of [data, old]) fs.rmSync(f, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { console.warn('Temporary folder left behind: ' + data); } }

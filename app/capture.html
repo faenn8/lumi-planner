@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-look="night">
+<html lang="hu" data-look="night">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
@@ -12,8 +12,10 @@ html,body{height:100%;margin:0;overflow:hidden}
 </style>
 </head>
 <body>
-<form id="q"><div><input id="t" aria-label="Catch a thought" placeholder="What’s on your mind?" autocomplete="off" maxlength="300" autofocus><button class="go">Save</button></div>
-<p id="m" role="status">Enter saves it to Thoughts. Esc closes.</p></form>
+<form id="q"><div><input id="t" autocomplete="off" maxlength="300" autofocus><button class="go" id="s"></button></div>
+<p id="m" role="status"></p></form>
+<script src="lang.js"></script>
+<script src="theme.js"></script>
 <script src="capture.js"></script>
 </body>
 </html>

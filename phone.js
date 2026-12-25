@@ -9,9 +9,9 @@ function create({ base, load, save, fetch, now = Date.now }) {
   let sent = load() || {}, next = null, running = null; // sent: what ntfy is holding, by id
   const call = async (url, o) => { const r = await fetch(url, { ...o, signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error('ntfy answered ' + r.status); };
   const post = (topic, m) => call(base + '/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic, tags: ['crescent_moon'], ...m }) });
-  async function pass({ topic, hide, list }) {
+  async function pass({ topic, hide, list, tr = s => s }) {
     const want = new Map();
-    for (const r of list) if (r.at - now() < MAX_AHEAD) want.set(hash(topic + r.key), { at: r.at, title: hide ? 'Lumi' : r.title, message: hide ? 'You have something coming up.' : r.body });
+    for (const r of list) if (r.at - now() < MAX_AHEAD) want.set(hash(topic + r.key), { at: r.at, title: hide ? 'Lumi' : r.title, message: hide ? tr('You have something coming up.') : r.body });
     for (const id of Object.keys(sent)) {
       if (sent[id].at <= now()) { if (sent[id].at < now() - 864e5) { delete sent[id]; save(sent); } } // delivered: remember it for a day so it is not sent twice
       else if (!want.has(id)) { await call(`${base}/${sent[id].topic}/${id}`, { method: 'DELETE' }); delete sent[id]; save(sent); }
@@ -26,7 +26,7 @@ function create({ base, load, save, fetch, now = Date.now }) {
   return {
     // one pass at a time; whatever failed is tried again on the next call
     sync(job) { next = job; return running ||= (async () => { try { while (next) { const j = next; next = null; await pass(j); } return ''; } catch (e) { next = null; return String(e.message || e); } finally { running = null; } })(); },
-    async test(topic) { try { await post(topic, { title: 'Hello from Lumi', message: 'Your phone is connected.' }); return ''; } catch (e) { return String(e.message || e); } }
+    async test(topic, tr = s => s) { try { await post(topic, { title: tr('Hello from Lumi'), message: tr('Your phone is connected.') }); return ''; } catch (e) { return String(e.message || e); } }
   };
 }
 module.exports = { create, newTopic };
