@@ -11,12 +11,13 @@ ADHD-barát élettervező 2027-re, Windowsra: kártyás vezérlőpult, magyarul,
 
 ## Mit tud
 
-- **Csak ez az egy:** egyszerre egy feladat, az első apró lépéssel és egy fogyó időzítővel.
-- **Ürítsd ki a fejed:** soronként egy gondolat, magyarul, angolul vagy németül. A `fogorvos kedden 16:00`, a `tea 20 perc múlva` és a `virágot venni` a helyére kerül.
-- **Kevés energia:** rossz napon szinte mindent elrejt.
+- **Most csak ez az egy:** egyszerre egy feladat, az első apró lépéssel és egy fogyó időzítővel.
+- **Brain dump:** soronként egy gondolat, magyarul, angolul vagy németül. A `fogorvos jövő kedden fél 5-kor`, a `tea 20 perc múlva`, a `2027.01.12 10:00 szerelő` és az `edzés minden második hétfő 18:30` a helyére kerül. Amit nem ért biztosan, azt nem találgatja, hanem változtatás nélkül a gondolatokhoz teszi.
+- **Semmi nem vész el:** gépelés közben is ment, és a félbehagyott űrlapot újraindítás után is visszahozza.
+- **Lemerültem:** rossz napon szinte mindent elrejt.
 - **Mai nap:** idővonal, víz, alvás, mozgás, szokások, olvasás, hangulat, számlák.
-- **2027-em:** életkerék és az év képkockákban. **Gondolattérképek:** egymásba nyíló buborékok.
-- **Mappák:** víziótábla, könyvtár, rutinok, pénz, egészség, személyes, vásárlás, és ha kell, tartalom és hit.
+- **2027:** életkerék és year in pixels. **Mind map:** egymásba nyíló buborékok.
+- **Mappák:** vision board, könyvek, habit tracker, rutinok, pénzügyek, egészség, magánélet, vásárlás, és ha kell, content és hit.
 - **Windows-értesítések:** tíz perccel előbb, és amikor készülődni kell. Ehhez az app az óra mellett fut tovább.
 - **Emlékeztetők a telefonra:** az ingyenes ntfy appon keresztül, kikapcsolt gépnél is, legfeljebb három napra előre. Alapból ki van kapcsolva.
 - **Ctrl + Shift + Space:** bárhonnan felugrik egy kis ablak, beírod a gondolatot, Enter, és mész tovább.
@@ -27,9 +28,9 @@ ADHD-barát élettervező 2027-re, Windowsra: kártyás vezérlőpult, magyarul,
 
   ![Témák](docs/themes.png)
 
-| Mappa átalakítása | 2027-em |
+| Mappa átalakítása | 2027 |
 |---|---|
-| ![Mappa](docs/folder.png) | ![2027-em](docs/year.png) |
+| ![Mappa](docs/folder.png) | ![2027](docs/year.png) |
 
 ## Hol vannak az adataim?
 
@@ -51,7 +52,7 @@ Egy `v1.0.1` formájú címke feltöltése automatikusan új kiadást készít.
 |---|---|
 | `phone.js` | emlékeztetők küldése a telefonra |
 | `main.js`, `preload.js` | ablak, fájlok, értesítések |
-| `app/` | a felület; `lib.js` a dátumlogika, `lang.js` a szövegek minden nyelven, `theme.js` a témák |
+| `app/` | a felület; `lib.js` a dátumlogika, `lang.js` a szövegek minden nyelven, `theme.js` a témák, `check.js` az adatok ellenőrzése |
 | `build/installer.nsh` | a telepítő nyelvválasztója |
 | `test/` | tesztek |
 | `web/` | a két korábbi webes változat, claude.ai-ra készült oldalak |

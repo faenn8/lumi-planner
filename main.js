@@ -15,7 +15,7 @@ app.setAppUserModelId('app.pinknight.planner');
 
 /* ---------- files ---------- */
 const readJson = f => JSON.parse(fs.readFileSync(f, 'utf8'));
-function writeJson(f, data) { const t = f + '.tmp'; fs.writeFileSync(t, JSON.stringify(data)); fs.renameSync(t, f); } // never leaves a half-written file
+function writeJson(f, data) { const t = f + '.tmp'; const h = fs.openSync(t, 'w'); try { fs.writeFileSync(h, JSON.stringify(data)); fs.fsyncSync(h); } finally { fs.closeSync(h); } fs.renameSync(t, f); } // never leaves a half-written file
 if (OLD && !fs.existsSync(FILE) && fs.existsSync(path.join(OLD, 'planner.json'))) try { // bring the data along once; the old folder is left as it was
   fs.mkdirSync(DIR, { recursive: true });
   for (const f of ['photos', 'backups', 'prefs.json', 'planner.json']) if (fs.existsSync(path.join(OLD, f))) fs.cpSync(path.join(OLD, f), path.join(DIR, f), { recursive: true });
@@ -27,13 +27,16 @@ lang.set(prefs.lang); // Hungarian unless something else was picked
 const frame = () => isHex(prefs.paint?.bg) && isHex(prefs.paint?.ink) ? prefs.paint : { bg: '#160611', ink: '#ffeaf2' };
 function load() {
   if (!fs.existsSync(FILE)) return { data: {} };
-  try { return { data: readJson(FILE) }; } catch {
+  const read = f => { const d = readJson(f); if (!plain(d)) throw new Error('Not a planner'); return d; };
+  try { return { data: read(FILE) }; } catch {
     fs.copyFileSync(FILE, path.join(DIR, `planner-damaged-${Date.now()}.json`));
-    for (const f of fs.existsSync(BACK) ? fs.readdirSync(BACK).sort().reverse() : []) try { return { data: readJson(path.join(BACK, f)), note: tr('Your planner file was damaged, so the backup {0} was opened.', f) }; } catch {}
+    for (const f of fs.existsSync(BACK) ? fs.readdirSync(BACK).sort().reverse() : []) try { return { data: read(path.join(BACK, f)), note: tr('Your planner file was damaged, so the backup {0} was opened.', f) }; } catch {}
     return { data: {}, note: tr('Your planner file could not be read. A copy of it was kept in the data folder.') };
   }
 }
-function backup() { // one copy per day, the last 14 are kept
+let copied = '';
+function backup() { // one copy per day, the last 14 are kept; also when the app stays open for weeks
+  const now = new Date().toDateString(); if (copied === now) return; copied = now;
   try {
     if (!fs.existsSync(FILE)) return; readJson(FILE); fs.mkdirSync(BACK, { recursive: true });
     const d = new Date(), f = path.join(BACK, `planner-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`);
@@ -72,9 +75,10 @@ function create() {
   win = new BrowserWindow({ width: 1360, height: 900, minWidth: 940, minHeight: 600, show: false, backgroundColor: frame().bg, icon: ICON, titleBarStyle: 'hidden', titleBarOverlay: { color: frame().bg, symbolColor: frame().ink, height: 36 },
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false } });
   win.loadURL('app://planner/index.html');
-  win.once('ready-to-show', () => { if (!process.argv.includes('--hidden')) win.show(); });
+  win.once('ready-to-show', () => { if (!process.argv.includes('--hidden') || !prefs.tray) win.show(); });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', e => e.preventDefault());
+  win.webContents.on('render-process-gone', () => { pageReady = false; if (!quitting) win?.reload(); });
   win.on('closed', () => { win = null; app.quit(); });
   win.on('close', e => {
     if (quitting || !prefs.tray || !tray) return;
@@ -96,7 +100,9 @@ function applyPrefs() {
 const handle = (name, fn) => ipcMain.handle(name, (e, ...a) => { if (!e.senderFrame?.url.startsWith('app://planner/')) throw new Error('Not allowed'); return fn(...a); });
 const plain = o => o && typeof o === 'object' && !Array.isArray(o);
 handle('load', load);
-handle('save', data => { if (!plain(data)) throw new Error('Bad data'); writeJson(FILE, data); });
+handle('save', data => { if (!plain(data)) throw new Error('Bad data'); backup(); writeJson(FILE, data); });
+ipcMain.on('saveNow', (e, data) => { try { if (e.senderFrame?.url.startsWith('app://planner/') && plain(data)) writeJson(FILE, data); } catch {} e.returnValue = 0; }); // the last words before the window goes away
+handle('keepOriginal', () => { if (fs.existsSync(FILE)) fs.copyFileSync(FILE, path.join(DIR, `planner-original-${Date.now()}.json`)); });
 handle('photo', bytes => { const b = Buffer.from(bytes); if (b.length > 8e6 || b[0] !== 0xff || b[1] !== 0xd8) throw new Error('Bad photo'); fs.mkdirSync(PHOTOS, { recursive: true }); const id = randomUUID(); fs.writeFileSync(path.join(PHOTOS, id + '.jpg'), b); return id; });
 handle('notify', notify);
 handle('theme', p => {

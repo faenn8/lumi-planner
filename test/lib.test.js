@@ -1,6 +1,6 @@
 const test = require('node:test'), assert = require('node:assert/strict'), { parse, occurs, nextDue, add, diff, reminders } = require('../app/lib.js');
 const base = '2026-12-25'; // a Friday
-const p = (s, o) => { const r = parse(s, base); for (const k in o) assert.deepEqual(r[k], o[k], `${s} -> ${k}: ${JSON.stringify(r)}`); };
+const noon = new Date(2026, 11, 25, 12, 0), p = (s, o, b = base, now = noon, dm) => { const r = parse(s, b, now, dm); for (const k in o) assert.deepEqual(r[k], o[k], `${s} -> ${k}: ${JSON.stringify(r)}`); };
 test('English sorting', () => {
   p('dentist tue 4pm', { text: 'dentist', day: '2026-12-29', time: '16:00', rep: '' });
   p('gym every mon wed fri 7am', { text: 'gym', time: '07:00', rep: 'w', days: ['2026-12-25', '2026-12-28', '2026-12-30'] });
@@ -23,7 +23,11 @@ test('ordinary words are left alone', () => {
   p('buy sun cream', { text: 'buy sun cream', day: '' });
   p('buy 2 monitors', { text: 'buy 2 monitors', day: '' });
   p('read chapter 7', { text: 'read chapter 7', time: '' });
-  p('february 31 thing', { day: '' });
+  p('february 31 thing', { text: 'february 31 thing', day: '', unsure: true });
+  p('a mai 3 feladat', { text: 'a mai 3 feladat', day: '' });
+  p('minden papírt vinni', { text: 'minden papírt vinni', rep: '' });
+  p('hívni az 5 embert', { day: '', time: '' });
+  p('tej 1.5 liter', { text: 'tej 1.5 liter', day: '', time: '' });
 });
 test('repeats and month ends', () => {
   assert.ok(occurs({ day: '2027-01-31', rep: 'm' }, '2027-02-28'));
@@ -51,4 +55,27 @@ test('what the phone gets in advance', () => {
 test('an event two minutes away still reaches the phone', () => {
   const now = new Date(2027, 0, 5, 21, 25), L = require('../app/lib.js').upcoming([{ id: 'a', text: 'Test', day: '2027-01-05', time: '21:27', prep: 0, rep: '' }], now, 71);
   assert.equal(L.length, 1); assert.ok(L[0].at <= now); assert.match(L[0].body, /Starting soon/);
+});
+
+test('dates in numbers', () => {
+  for (const d of ['2027.01.12', '2027. 01. 12.', '2027-01-12', '2027/01/12', '12.01.2027', '2027. január 12.', 'January 12, 2027', '12. Januar 2027', '01.12.']) p(d + ' 10:00 fogorvos', { text: 'fogorvos', day: '2027-01-12', time: '10:00' });
+  p('fogorvos 2027.01.12 10:00', { text: 'fogorvos', day: '2027-01-12', time: '10:00' }); p('Zahnarzt 12.01. 10:00', { day: '2027-01-12' }, base, noon, true);
+  p('2027.13.40 10:00 valami', { unsure: true, text: '2027.13.40 10:00 valami' }); p('5-én számla', { text: 'számla', day: '2027-01-05' }); p('jövő hónap 28-án szerelő', { text: 'szerelő', day: '2027-01-28' });
+});
+test('next week, this week, every other week', () => {
+  p('dinner next friday 7pm', { text: 'dinner', day: '2027-01-01', time: '19:00' }); p('jövő kedden 10:00 fogorvos', { text: 'fogorvos', day: '2026-12-29' });
+  p('jövő kedden 10:00 fogorvos', { text: 'fogorvos', day: '2027-01-05' }, '2026-12-28', new Date(2026, 11, 28, 12)); p('jövő héten csütörtökön edzés', { text: 'edzés', day: '2026-12-31' }); p('kedden 10:00 fogorvos', { day: '2026-12-29' }, '2026-12-28', new Date(2026, 11, 28, 12));
+  p('edzés minden második hétfő 18:30', { text: 'edzés', day: '2026-12-28', rep: 'b', time: '18:30' }); p('gym every other monday 7am', { text: 'gym', rep: 'b', day: '2026-12-28' }); p('Müll jeden zweiten Montag', { text: 'Müll', rep: 'b' }); p('kéthetente takarítás', { text: 'takarítás', rep: 'b', day: base });
+  assert.ok(occurs({ day: '2026-12-28', rep: 'b' }, '2027-01-11')); assert.ok(!occurs({ day: '2026-12-28', rep: 'b' }, '2027-01-04')); assert.equal(nextDue({ day: '2026-12-28', rep: 'b' }), '2027-01-11');
+  p('friday 10:00 call', { day: '2027-01-01' }); p('friday 14:00 call', { day: base }); // it is noon on a Friday
+  p('holnap 10:00 posta', { day: '2026-12-26' }, '2027-01-05'); p('fri 8am standup', { text: 'standup', time: '08:00' });
+});
+test('repeats that can be said', () => {
+  p('lakbér minden hónap 5-én', { text: 'lakbér', rep: 'm', day: '2027-01-05' }); p('rent every month on the 5th', { text: 'rent', rep: 'm', day: '2027-01-05' }); p('minden este 8-kor gyógyszer', { text: 'gyógyszer', rep: 'd', time: '20:00' }); p('minden reggel 7:00 torna', { text: 'torna', rep: 'd', time: '07:00' });
+  p('hétköznap 8:00 suli', { text: 'suli', rep: 'w', days: ['2026-12-25', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31'], day: '2026-12-25' }); p('szemét péntekre', { text: 'szemét', day: base });
+});
+test('what cannot be expressed is never guessed', () => { for (const l of ['minden második nap 8:00 séta', 'every third monday 9am', 'minden hónap első hétfő 10:00', 'last friday 5pm', 'múlt kedden 10:00']) p(l, { text: l, day: '', time: '', rep: '', unsure: true }); });
+test('Hungarian clock words', () => {
+  p('fogorvos fél 5-kor', { text: 'fogorvos', time: '16:30' }); p('reggel fél 8-kor futás', { text: 'futás', time: '07:30' }); p('este háromnegyed 8-kor mozi', { text: 'mozi', time: '19:45' }); p('vacsora negyed 9', { time: '08:15' }); p('fogorvos 3-kor', { time: '15:00' }); p('hajnali 3-kor repülő', { text: 'repülő', time: '03:00' });
+  p('vonat 16.30-kor', { text: 'vonat', time: '16:30' }); p('ma este 8', { time: '20:00', day: base }); p('ebéd délben', { text: 'ebéd', time: '12:00' }); p('buli éjfélkor', { text: 'buli', time: '00:00', day: '2026-12-26' }); p('Tee um halb 5', { text: 'Tee', time: '16:30' }); p('call at half past 4', { text: 'call', time: '16:30' }); p('lunch quarter to 1pm', { time: '12:45' }); p('Zug um 5 Uhr', { time: '05:00' });
 });
