@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en" data-look="night">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Pinknight</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="chrome"></div>
+<div class="app">
+<aside id="side" aria-label="Pages"></aside>
+<main id="main" inert>
+<div id="note" role="status">Opening your planner…</div>
+<form id="cap"><input id="capText" aria-label="Catch a thought" placeholder="Catch a thought, sort it later" autocomplete="off" maxlength="300"><button class="go">Save</button><button type="button" data-a="capToday">Today</button></form>
+<div id="view"></div>
+</main></div>
+<div id="toast" role="status" hidden><span></span><button data-a="undo">Undo</button></div>
+<dialog id="dlg" aria-labelledby="dlgH"><form method="dialog"><h2 id="dlgH"></h2><div class="ff" id="dlgF"></div>
+<div class="row sb"><button type="button" class="txt" id="dlgDel" data-a="delEd">Delete</button><span class="row"><button type="button" data-a="close">Cancel</button><button class="go">Save</button></span></div></form></dialog>
+<script src="lib.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

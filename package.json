@@ -1,0 +1,42 @@
+{
+  "name": "pinknight-planner",
+  "productName": "Pinknight",
+  "version": "1.0.0",
+  "description": "A pink-at-night life planner for ADHD brains. Offline, private, one thing at a time.",
+  "author": "faenn8",
+  "license": "MIT",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/lib.test.js",
+    "smoke": "node test/smoke.mjs",
+    "dist": "electron-builder --win --publish never"
+  },
+  "build": {
+    "appId": "app.pinknight.planner",
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**/*",
+      "build/icon.png"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "artifactName": "Pinknight-Setup-${version}.${ext}"
+    }
+  },
+  "devDependencies": {
+    "@fontsource-variable/figtree": "^6.0.0",
+    "@fontsource-variable/fraunces": "^6.0.0",
+    "@fontsource/barlow-condensed": "^6.0.0",
+    "@fontsource/sacramento": "^6.0.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "playwright-core": "^1.66.1"
+  }
+}
