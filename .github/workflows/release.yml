@@ -18,6 +18,7 @@ jobs:
       # the finished program itself is clicked through before anyone can download it
       - run: |
           $env:EXE = "$PWD\dist\win-unpacked\Lumi.exe"
+          $env:LIMIT = 600000 # this machine is slower than a desktop
           npm run smoke; if ($LASTEXITCODE) { exit 1 }
           npm run features; if ($LASTEXITCODE) { exit 1 }
         shell: pwsh

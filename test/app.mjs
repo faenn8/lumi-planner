@@ -38,6 +38,9 @@ export const open = async () => {
   p.setDefaultTimeout(SLOW);
   p.on('pageerror', e => errors.push(e.message));
   p.on('console', m => m.type() === 'error' && errors.push(m.text()));
+  // SIZE=1024x768 walks through on a small screen, which is what the build computer at GitHub has
+  const size = process.env.SIZE?.split('x').map(Number);
+  if (size) await a.evaluate(({ BrowserWindow }, [w, h]) => BrowserWindow.getAllWindows()[0].setSize(w, h), size);
   await p.waitForSelector('#main:not([inert])');
   return [a, p];
 };
