@@ -12,6 +12,7 @@
     "test": "node --test test/lib.test.js test/phone.test.js test/theme.test.js test/lang.test.js test/check.test.js test/zip.test.js",
     "smoke": "node test/smoke.mjs",
     "features": "node test/features.mjs",
+    "format": "prettier --write .",
     "dist": "electron-builder --win --publish never"
   },
   "build": {
@@ -47,7 +48,8 @@
     "@fontsource/sacramento": "^6.0.0",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
-    "playwright-core": "^1.66.1"
+    "playwright-core": "^1.66.1",
+    "prettier": "^3.10.3"
   },
   "overrides": {
     "tar": "^8.2.1",

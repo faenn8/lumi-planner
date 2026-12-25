@@ -1,0 +1,9 @@
+dist
+node_modules
+app/fonts
+app/lang.js
+package-lock.json
+docs
+*.md
+*.html
+*.css
