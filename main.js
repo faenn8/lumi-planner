@@ -41,7 +41,7 @@ function backup() { // one copy per day, the last 14 are kept
 /* ---------- window ---------- */
 function show() { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
 function capture() { // a small window on top of everything, so the shortcut always does something you can see
-  if (cap) { if (cap.isVisible() && cap.isFocused()) return cap.hide(); return popUp(); }
+  if (cap) { if (cap.isVisible() && cap.isFocused()) return putAway(); return popUp(); }
   cap = new BrowserWindow({ width: 560, height: 128, show: false, frame: false, resizable: false, maximizable: false, minimizable: false, skipTaskbar: true, alwaysOnTop: true, backgroundColor: '#160611', icon: ICON, title: 'Catch a thought',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false } });
   cap.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); cap.webContents.on('will-navigate', e => e.preventDefault());
@@ -49,10 +49,14 @@ function capture() { // a small window on top of everything, so the shortcut alw
   cap.webContents.once('did-finish-load', popUp);
   cap.loadURL('app://planner/capture.html');
 }
+// A window that is only hidden keeps the keyboard, so typing would go nowhere. Minimizing makes Windows hand it back
+// to the program that was in front before; blur() would give it to the taskbar.
+function putAway() { if (cap?.isVisible() && !cap.isMinimized()) { cap.setOpacity(0); cap.minimize(); cap.hide(); } }
 function popUp() {
+  if (cap.isMinimized()) cap.restore(); // before measuring: a minimized window has no useful size
   const a = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea, [w, h] = cap.getSize();
   cap.setPosition(Math.round(a.x + (a.width - w) / 2), Math.round(a.y + a.height * .28 - h / 2));
-  cap.show(); cap.focus(); cap.webContents.send('capture', night ? 'night' : 'pink');
+  cap.setOpacity(1); cap.show(); cap.focus(); cap.webContents.send('capture', night ? 'night' : 'pink');
 }
 function passOn(t) { return new Promise((ok, no) => { const id = randomUUID(), timer = setTimeout(() => { saved.delete(id); no(new Error('Not saved')); }, 5000); saved.set(id, good => { clearTimeout(timer); saved.delete(id); good ? ok() : no(new Error('Not saved')); }); const go = () => win.webContents.send('thought', id, t); pageReady ? go() : waiting.push(go); }); }
 const saved = new Map();
@@ -91,7 +95,7 @@ handle('theme', n => { night = !!n; win?.setTitleBarOverlay?.({ color: night ? '
 handle('ready', () => { pageReady = true; waiting.splice(0).forEach(f => f()); });
 handle('thought', t => { t = String(t).trim().slice(0, 300); if (!t) throw new Error('Empty'); return passOn(t); });
 handle('thoughtSaved', (id, good) => { saved.get(id)?.(good); });
-handle('closeCapture', () => { cap?.hide(); });
+handle('closeCapture', putAway);
 handle('prefs', p => { if (plain(p)) { for (const k of ['tray', 'autostart']) if (typeof p[k] === 'boolean') prefs[k] = p[k]; writeJson(PREFS, prefs); applyPrefs(); } return { tray: prefs.tray, autostart: prefs.autostart, hotkey: hotkeyOk, version: app.getVersion() }; });
 handle('folder', () => shell.openPath(DIR));
 handle('export', async data => { const r = await dialog.showSaveDialog(win, { defaultPath: 'lumi-backup.json', filters: [{ name: 'Lumi backup', extensions: ['json'] }] }); if (r.canceled) return false; fs.writeFileSync(r.filePath, JSON.stringify(data, null, 1)); return true; });
