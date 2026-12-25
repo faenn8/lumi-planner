@@ -5,7 +5,7 @@ if (process.env.LUMI_DATA) app.setPath('userData', process.env.LUMI_DATA); // us
 const DIR = app.getPath('userData'), FILE = path.join(DIR, 'planner.json'), BACK = path.join(DIR, 'backups'), PHOTOS = path.join(DIR, 'photos'), PREFS = path.join(DIR, 'prefs.json');
 const APP = path.join(__dirname, 'app'), ICON = path.join(__dirname, 'build', 'icon.png'), HOTKEY = 'Control+Shift+Space';
 const OLD = process.env.LUMI_DATA ? process.env.LUMI_OLD : path.join(app.getPath('appData'), 'Pinknight'); // the app's first name
-const { create: createPhone, newTopic } = require('./phone'), lang = require('./app/lang.js'), { tr } = lang, { isHex } = require('./app/theme.js');
+const { create: createPhone, newTopic } = require('./phone'), { pack, unpack } = require('./zip'), lang = require('./app/lang.js'), { tr } = lang, { isHex } = require('./app/theme.js');
 let win = null, cap = null, look = { look: 'night' }, pageReady = false, waiting = [], tray = null, quitting = false, hotkeyOk = false;
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true } }]);
@@ -20,7 +20,7 @@ if (OLD && !fs.existsSync(FILE) && fs.existsSync(path.join(OLD, 'planner.json'))
   fs.mkdirSync(DIR, { recursive: true });
   for (const f of ['photos', 'backups', 'prefs.json', 'planner.json']) if (fs.existsSync(path.join(OLD, f))) fs.cpSync(path.join(OLD, f), path.join(DIR, f), { recursive: true });
 } catch {}
-let prefs = { tray: true, autostart: false, toldTray: false, phone: false, phoneHide: false, phoneTopic: '', lang: '', paint: null };
+let prefs = { tray: true, autostart: false, toldTray: false, phone: false, phoneHide: false, phoneTopic: '', lang: '', paint: null, zoom: 1 };
 try { prefs = { ...prefs, ...readJson(PREFS) }; } catch {}
 if (!prefs.lang) try { prefs.lang = { 1038: 'hu', 1033: 'en', 1031: 'de' }[fs.readFileSync(path.join(path.dirname(process.execPath), 'language.txt'), 'latin1').trim()] || ''; } catch {} // what was picked in the installer
 lang.set(prefs.lang); // Hungarian unless something else was picked
@@ -30,7 +30,7 @@ function load() {
   const read = f => { const d = readJson(f); if (!plain(d)) throw new Error('Not a planner'); return d; };
   try { return { data: read(FILE) }; } catch {
     fs.copyFileSync(FILE, path.join(DIR, `planner-damaged-${Date.now()}.json`));
-    for (const f of fs.existsSync(BACK) ? fs.readdirSync(BACK).sort().reverse() : []) try { return { data: read(path.join(BACK, f)), note: tr('Your planner file was damaged, so the backup {0} was opened.', f) }; } catch {}
+    for (const f of fs.existsSync(BACK) ? fs.readdirSync(BACK).filter(f => /^planner-\d{4}-\d\d-\d\d\.json$/.test(f)).sort().reverse() : []) try { return { data: read(path.join(BACK, f)), note: tr('Your planner file was damaged, so the backup {0} was opened.', f) }; } catch {}
     return { data: {}, note: tr('Your planner file could not be read. A copy of it was kept in the data folder.') };
   }
 }
@@ -43,6 +43,21 @@ function backup() { // one copy per day, the last 14 are kept; also when the app
     if (!fs.existsSync(f)) fs.copyFileSync(FILE, f);
     fs.readdirSync(BACK).filter(x => /^planner-\d{4}-\d\d-\d\d\.json$/.test(x)).sort().slice(0, -14).forEach(x => fs.unlinkSync(path.join(BACK, x)));
   } catch {}
+}
+
+// Photos nobody uses any more go to the Recycle Bin when the app starts. "Uses" includes every backup and kept copy,
+// so going back to one of those still finds its photos; new ones stay a month in case an unfinished form needs them.
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
+async function cleanPhotos() {
+  try {
+    if (!fs.existsSync(PHOTOS) || !fs.existsSync(FILE)) return;
+    const used = new Set();
+    for (const dir of [DIR, BACK]) for (const f of fs.existsSync(dir) ? fs.readdirSync(dir) : []) if (/^planner.*\.json$/.test(f)) for (const id of fs.readFileSync(path.join(dir, f), 'utf8').match(UUID) || []) used.add(id);
+    for (const f of fs.readdirSync(PHOTOS)) {
+      const p = path.join(PHOTOS, f); if (!/^[0-9a-f-]{36}\.jpg$/.test(f) || used.has(f.slice(0, 36)) || Date.now() - fs.statSync(p).mtimeMs < 30 * 864e5) continue;
+      if (process.env.LUMI_DATA) fs.unlinkSync(p); else await shell.trashItem(p);
+    }
+  } catch {} // anything unreadable: leave every photo where it is
 }
 
 /* ---------- phone ---------- */
@@ -58,7 +73,7 @@ function capture() { // a small window on top of everything, so the shortcut alw
   cap.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); cap.webContents.on('will-navigate', e => e.preventDefault());
   cap.on('blur', () => cap?.hide()); cap.on('closed', () => { cap = null; });
   cap.on('page-title-updated', e => e.preventDefault()); cap.webContents.once('did-finish-load', popUp);
-  cap.loadURL('app://planner/capture.html');
+  cap.loadURL('app://capture/capture.html'); // its own address, so zooming the planner leaves this small window alone
 }
 // A window that is only hidden keeps the keyboard, so typing would go nowhere. Minimizing makes Windows hand it back
 // to the program that was in front before; blur() would give it to the taskbar.
@@ -73,8 +88,9 @@ function passOn(t) { return new Promise((ok, no) => { const id = randomUUID(), t
 const saved = new Map();
 function create() {
   win = new BrowserWindow({ width: 1360, height: 900, minWidth: 940, minHeight: 600, show: false, backgroundColor: frame().bg, icon: ICON, titleBarStyle: 'hidden', titleBarOverlay: { color: frame().bg, symbolColor: frame().ink, height: 36 },
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false } });
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' } }); // the timer may ring before the first click
   win.loadURL('app://planner/index.html');
+  win.webContents.on('did-finish-load', zoom);
   win.once('ready-to-show', () => { if (!process.argv.includes('--hidden') || !prefs.tray) win.show(); });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', e => e.preventDefault());
@@ -86,6 +102,7 @@ function create() {
     if (!prefs.toldTray) { prefs.toldTray = true; writeJson(PREFS, prefs); notify(tr('Lumi is still here'), tr('It stays by the clock so reminders reach you. Right-click the icon to quit.')); }
   });
 }
+const zoom = () => { const z = Math.min(2, Math.max(.6, +prefs.zoom || 1)); win?.webContents.setZoomFactor(z); };
 const live = new Set();
 function notify(title, body) { if (process.env.LUMI_DATA || !Notification.isSupported()) return; /* the first one points the Start menu icon at the running program, so never from a test */ const n = new Notification({ title: String(title).slice(0, 120), body: String(body).slice(0, 240), icon: ICON }); live.add(n); n.on('click', () => { live.delete(n); show(); }); n.on('close', () => live.delete(n)); n.show(); }
 function applyPrefs() {
@@ -97,11 +114,12 @@ function applyPrefs() {
 }
 
 /* ---------- what the page may ask for ---------- */
-const handle = (name, fn) => ipcMain.handle(name, (e, ...a) => { if (!e.senderFrame?.url.startsWith('app://planner/')) throw new Error('Not allowed'); return fn(...a); });
+const ours = e => /^app:\/\/(planner|capture)\//.test(e.senderFrame?.url || '');
+const handle = (name, fn) => ipcMain.handle(name, (e, ...a) => { if (!ours(e)) throw new Error('Not allowed'); return fn(...a); });
 const plain = o => o && typeof o === 'object' && !Array.isArray(o);
 handle('load', load);
 handle('save', data => { if (!plain(data)) throw new Error('Bad data'); backup(); writeJson(FILE, data); });
-ipcMain.on('saveNow', (e, data) => { try { if (e.senderFrame?.url.startsWith('app://planner/') && plain(data)) writeJson(FILE, data); } catch {} e.returnValue = 0; }); // the last words before the window goes away
+ipcMain.on('saveNow', (e, data) => { try { if (ours(e) && plain(data)) writeJson(FILE, data); } catch {} e.returnValue = 0; }); // the last words before the window goes away
 handle('keepOriginal', () => { if (fs.existsSync(FILE)) fs.copyFileSync(FILE, path.join(DIR, `planner-original-${Date.now()}.json`)); });
 handle('photo', bytes => { const b = Buffer.from(bytes); if (b.length > 8e6 || b[0] !== 0xff || b[1] !== 0xd8) throw new Error('Bad photo'); fs.mkdirSync(PHOTOS, { recursive: true }); const id = randomUUID(); fs.writeFileSync(path.join(PHOTOS, id + '.jpg'), b); return id; });
 handle('notify', notify);
@@ -115,7 +133,7 @@ handle('ready', () => { pageReady = true; waiting.splice(0).forEach(f => f()); }
 handle('thought', t => { t = String(t).trim().slice(0, 300); if (!t) throw new Error('Empty'); return passOn(t); });
 handle('thoughtSaved', (id, good) => { saved.get(id)?.(good); });
 handle('closeCapture', putAway);
-handle('prefs', p => { if (plain(p)) { for (const k of ['tray', 'autostart', 'phone', 'phoneHide']) if (typeof p[k] === 'boolean') prefs[k] = p[k]; if (lang.NAMES.some(n => n[0] === p.lang)) { prefs.lang = p.lang; lang.set(p.lang); cap?.setTitle(tr('Catch a thought')); } if (prefs.phone && !prefs.phoneTopic) prefs.phoneTopic = newTopic(); writeJson(PREFS, prefs); applyPrefs(); } return { lang: lang.now(), phone: prefs.phone, phoneHide: prefs.phoneHide, phoneTopic: prefs.phoneTopic, tray: prefs.tray, autostart: prefs.autostart, hotkey: hotkeyOk, version: app.getVersion() }; });
+handle('prefs', p => { if (plain(p)) { for (const k of ['tray', 'autostart', 'phone', 'phoneHide']) if (typeof p[k] === 'boolean') prefs[k] = p[k]; if (lang.NAMES.some(n => n[0] === p.lang)) { prefs.lang = p.lang; lang.set(p.lang); cap?.setTitle(tr('Catch a thought')); } if (p.zoom >= .6 && p.zoom <= 2) { prefs.zoom = p.zoom; zoom(); } if (prefs.phone && (!prefs.phoneTopic || p.phoneNew === true)) prefs.phoneTopic = newTopic(); writeJson(PREFS, prefs); applyPrefs(); } return { lang: lang.now(), phone: prefs.phone, phoneHide: prefs.phoneHide, phoneTopic: prefs.phoneTopic, tray: prefs.tray, autostart: prefs.autostart, zoom: prefs.zoom, hotkey: hotkeyOk, version: app.getVersion() }; });
 handle('phoneSync', list => {
   if (!prefs.phoneTopic) return '';
   if (!Array.isArray(list)) throw new Error('Bad list');
@@ -124,8 +142,31 @@ handle('phoneSync', list => {
 handle('phoneTest', () => prefs.phone ? phone.test(prefs.phoneTopic, tr) : 'Phone reminders are off');
 handle('copy', t => clipboard.writeText(String(t).slice(0, 200)));
 handle('folder', () => shell.openPath(DIR));
-handle('export', async data => { const r = await dialog.showSaveDialog(win, { defaultPath: 'lumi-backup.json', filters: [{ name: tr('Lumi backup'), extensions: ['json'] }] }); if (r.canceled) return false; fs.writeFileSync(r.filePath, JSON.stringify(data, null, 1)); return true; });
-handle('import', async () => { const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: tr('Lumi backup'), extensions: ['json'] }] }); return r.canceled ? null : readJson(r.filePaths[0]); });
+// A backup is a zip with the planner and its photos. Older backups, a lone .json, still open.
+handle('export', async data => {
+  if (!plain(data)) throw new Error('Bad data');
+  const d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const r = await dialog.showSaveDialog(win, { defaultPath: `lumi-backup-${day}.zip`, filters: [{ name: tr('Lumi backup'), extensions: ['zip'] }] }); if (r.canceled) return false;
+  const json = JSON.stringify(data, null, 1), files = [['planner.json', Buffer.from(json)]];
+  for (const id of new Set(json.match(UUID))) { const f = path.join(PHOTOS, id + '.jpg'); if (fs.existsSync(f)) files.push([`photos/${id}.jpg`, fs.readFileSync(f)]); }
+  const t = r.filePath + '.tmp'; fs.writeFileSync(t, pack(files)); fs.renameSync(t, r.filePath); return true;
+});
+let staged = new Map(); // photos of a backup that was opened but not accepted yet
+handle('import', async () => {
+  const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: tr('Lumi backup'), extensions: ['zip', 'json'] }] }); if (r.canceled) return null;
+  staged = new Map(); const b = fs.readFileSync(r.filePaths[0]);
+  if (b.readUInt16LE(0) !== 0x4b50) return JSON.parse(b.toString('utf8').replace(/^\uFEFF/, ''));
+  const z = unpack(b);
+  for (const [n, x] of z) { const m = n.match(/^photos\/([0-9a-f-]{36})\.jpg$/); if (m && x.length <= 8e6 && x[0] === 0xff && x[1] === 0xd8) staged.set(m[1], x); }
+  return JSON.parse(z.get('planner.json').toString('utf8'));
+});
+// right before a backup replaces everything: keep what is there now, then bring the photos in
+handle('beforeRestore', data => {
+  if (!plain(data)) throw new Error('Bad data');
+  fs.mkdirSync(BACK, { recursive: true }); writeJson(path.join(BACK, `planner-before-restore-${Date.now()}.json`), data);
+  fs.mkdirSync(PHOTOS, { recursive: true }); for (const [id, x] of staged) { const f = path.join(PHOTOS, id + '.jpg'); if (!fs.existsSync(f)) fs.writeFileSync(f, x); }
+  staged = new Map();
+});
 
 app.on('second-instance', () => show());
 app.on('before-quit', () => { quitting = true; });
@@ -134,13 +175,13 @@ app.on('will-quit', () => globalShortcut.unregisterAll());
 app.whenReady().then(() => {
   protocol.handle('app', req => {
     const u = new URL(req.url), p = decodeURIComponent(u.pathname), ph = p.match(/^\/photo\/([0-9a-f-]{36})$/);
-    if (u.host !== 'planner') return new Response('', { status: 404 });
+    if (!['planner', 'capture'].includes(u.host)) return new Response('', { status: 404 });
     const f = ph ? path.join(PHOTOS, ph[1] + '.jpg') : path.join(APP, path.normalize(p));
     if ((!ph && !f.startsWith(APP + path.sep)) || !fs.existsSync(f)) return new Response('', { status: 404 });
     return net.fetch(pathToFileURL(f).toString());
   });
   Menu.setApplicationMenu(null);
-  backup(); create(); applyPrefs();
+  backup(); cleanPhotos(); create(); applyPrefs();
   if (process.env.LUMI_DATA) process.on('lumi-test-capture', capture); // lets the tests press the shortcut
   hotkeyOk = globalShortcut.register(HOTKEY, capture);
 });

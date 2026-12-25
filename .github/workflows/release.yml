@@ -1,4 +1,4 @@
-# Pushing a tag such as v1.0.1 tests the app, builds the installer and puts it on the Releases page.
+# Pushing a tag such as v1.0.1 tests the app, builds the installer, tests that too, and puts it on the Releases page.
 name: Release
 on:
   push:
@@ -15,6 +15,12 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run dist
+      # the finished program itself is clicked through before anyone can download it
+      - run: |
+          $env:EXE = "$PWD\dist\win-unpacked\Lumi.exe"
+          npm run smoke; if ($LASTEXITCODE) { exit 1 }
+          npm run features; if ($LASTEXITCODE) { exit 1 }
+        shell: pwsh
       - run: gh release create "${{ github.ref_name }}" (Get-Item dist/Lumi-Setup-*.exe).FullName --title "Lumi ${{ github.ref_name }}" --notes "Download the Setup file and run it."
         shell: pwsh
         env: { GH_TOKEN: "${{ github.token }}" }

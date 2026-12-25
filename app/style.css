@@ -142,3 +142,6 @@ aside span.h button{min-height:28px;padding:4px 6px;color:inherit}aside span.h s
 [data-shape] .fold.flat{width:64px!important;height:32px!important;border-radius:8px!important;-webkit-mask:none!important}
 .pk{width:52px;min-height:44px;border-radius:12px;padding:0}button.pk[aria-pressed=true]{outline:3px solid var(--acc);outline-offset:3px}#fdlg{background:var(--dlg)}#fdlg .row{gap:10px}
 #quick button,#branch button{flex:none}
+
+.wd{border:0;padding:0;margin:0}.wd legend{padding:0;margin-bottom:6px;font-weight:600}.wd .row{gap:12px}.wd label{display:flex;gap:5px;align-items:center}
+#dlg .row.sb{flex-wrap:wrap}

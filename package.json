@@ -1,7 +1,7 @@
 {
   "name": "lumi-planner",
   "productName": "Lumi",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "A pink-at-night life planner for ADHD brains. Offline, private, one thing at a time.",
   "author": "faenn8",
   "license": "MIT",
@@ -9,8 +9,9 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/lib.test.js test/phone.test.js test/theme.test.js test/lang.test.js test/check.test.js",
+    "test": "node --test test/lib.test.js test/phone.test.js test/theme.test.js test/lang.test.js test/check.test.js test/zip.test.js",
     "smoke": "node test/smoke.mjs",
+    "features": "node test/features.mjs",
     "dist": "electron-builder --win --publish never"
   },
   "build": {
@@ -19,6 +20,7 @@
       "main.js",
       "preload.js",
       "phone.js",
+      "zip.js",
       "app/**/*",
       "build/icon.png"
     ],
@@ -46,5 +48,11 @@
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "playwright-core": "^1.66.1"
+  },
+  "overrides": {
+    "tar": "^8.2.1",
+    "app-builder-lib": {
+      "semver": "^7.8.6"
+    }
   }
 }

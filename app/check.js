@@ -10,6 +10,8 @@ const time = x => /^([01]\d|2[0-3]):[0-5]\d$/.test(x) ? x : '';
 const num = x => x === '' || x == null || typeof x === 'boolean' || !Number.isFinite(+x) ? '' : +x;
 const of = (...l) => x => l.includes(x) ? x : l[0], bool = x => !!x;
 const steps = x => (Array.isArray(x) ? x : []).filter(s => obj(s) && (typeof s.t === 'string' || typeof s.t === 'number')).map(s => ({ t: String(s.t), d: !!s.d }));
+const wdays = x => x === undefined ? undefined : [...new Set((Array.isArray(x) ? x : []).filter(n => Number.isInteger(n) && n >= 0 && n < 7))].sort();
+const skips = x => x === undefined ? undefined : (Array.isArray(x) ? x : []).filter(real);
 const list = x => (Array.isArray(x) ? x : []).filter(s => typeof s === 'string');
 const near = (a, b, d) => x => { const n = num(x); return n === '' ? d : Math.min(b, Math.max(a, n)); };
 function nodes(x) {
@@ -18,7 +20,7 @@ function nodes(x) {
   return [...by.values()];
 }
 const REP = ['', 'd', 'w', 'b', 'm', 'y'], T = str(), OK = {
-  task: { day: date, min: near(1, 1440, 15), star: x => x ? 1 : 0, steps, someday: bool, doneDay: date }, event: { day: must, time, prep: near(0, 1440, 0), rep: of(...REP) },
+  task: { day: date, min: near(1, 1440, 15), star: x => x ? 1 : 0, steps, someday: bool, doneDay: date }, event: { day: must, time, prep: near(0, 1440, 0), rep: of(...REP), wd: wdays, ex: skips },
   bill: { amount: num, day: must, rep: of(...REP), type: of('bill', 'sub', 'buy'), doneDay: date }, money: { amount: num, dir: of('out', 'in'), day: must, cat: T }, budget: { amount: num }, saving: { saved: num, amount: num },
   habit: { goal: near(1, 7, 7) }, routine: { when: of('d', 'w', 'm'), steps }, since: { day: must, best: num }, map: { nodes }, book: { author: T, status: of('next', 'reading', 'done'), at: num, pages: num }, vision: { photo: x => UUID.test(x) ? x : '' },
   goal: { steps }, bucket: {}, person: { day: date, note: T }, trip: { day: date, note: T }, journal: { day: must, note: T }, wish: { amount: num }, post: { stage: of('Idea', 'Scripting', 'Editing', 'Scheduled', 'Posted'), day: date, note: T }, verse: { ref: T }, prayer: { note: T }

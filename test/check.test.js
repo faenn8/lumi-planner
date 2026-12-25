@@ -17,3 +17,7 @@ test('no junk value in any field can get through', () => {
   for (const k of KINDS) for (const f of keys) for (const v of junk) { const once = check({ 'a-1': { k, text: 'ok', [f]: v } }, now), d = once.data['a-1']; if (!d) continue; assert.equal(typeof d.text, 'string'); if (uses(k, 'day') && 'day' in d) assert.match(d.day, /^(\d{4}-\d\d-\d\d)?$/); if (uses(k, 'steps')) assert.ok(Array.isArray(d.steps)); assert.equal(check(once.data, now).fixed, 0, `${k}.${f}`); }
   for (const x of [null, [], 'x', 5]) assert.deepEqual(check(x, now).data, {});
 });
+test('weekdays and skipped days are checked, and nothing is added to older events', () => {
+  const r = check({ 'event-1': { k: 'event', text: 'a', day: '2026-12-28', rep: 'w', wd: [4, 0, 9, 'x', 0], ex: ['2027-01-04', 'x', 5] }, 'event-2': { k: 'event', text: 'b', day: '2026-12-28', done: false, at0: 1 } }, now);
+  assert.deepEqual([r.data['event-1'].wd, r.data['event-1'].ex], [[0, 4], ['2027-01-04']]); assert.ok(!('wd' in r.data['event-2'])); assert.equal(r.fixed, 1);
+});

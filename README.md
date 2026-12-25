@@ -24,6 +24,8 @@ ADHD-barát élettervező 2027-re, Windowsra: kártyás vezérlőpult, magyarul,
 
   ![Gyors gondolat](docs/capture.png)
 - **Témák:** nyolc kész téma, vagy saját színek. A szövegek színe magától igazodik, hogy minden olvasható maradjon.
+- **Ismétlődő programok:** `minden hétfő szerda péntek 18:00 edzés` egyetlen program több nappal, és egy-egy alkalom külön is törölhető.
+- **Nagyítás:** Ctrl és + vagy −, illetve Ctrl és egérgörgő.
 - **Mappák kinézete:** jobb kattintás egy mappára oldalt. Tíz kész minta, saját két szín, emoji, fotó és név; a forma mappa, kör, négyzet vagy szív.
 
   ![Témák](docs/themes.png)
@@ -34,7 +36,7 @@ ADHD-barát élettervező 2027-re, Windowsra: kártyás vezérlőpult, magyarul,
 
 ## Hol vannak az adataim?
 
-Csak a gépeden (a telefonos emlékeztetők kivételével, ha bekapcsolod őket), a `%APPDATA%\Lumi` mappában. Ha korábban a Pinknight nevű változatot használtad, az első indulás átmásolja az adataidat, és a régi mappát is meghagyja. Naponta készül másolat, az utolsó 14 marad meg. A telefonos emlékeztetők az ntfy.sh szerverén mennek át; elrejthető, hogy miről szólnak. Más nem kerül fel az internetre, és ebben a tárolóban sincs személyes adat. A mentésfájl a fotókat nem tartalmazza; azok a `photos` mappában vannak.
+Csak a gépeden (a telefonos emlékeztetők kivételével, ha bekapcsolod őket), a `%APPDATA%\Lumi` mappában. Ha korábban a Pinknight nevű változatot használtad, az első indulás átmásolja az adataidat, és a régi mappát is meghagyja. Naponta készül másolat, az utolsó 14 marad meg. A telefonos emlékeztetők az ntfy.sh szerverén mennek át; elrejthető, hogy miről szólnak. Más nem kerül fel az internetre, és ebben a tárolóban sincs személyes adat. A **Mentés exportálása** egyetlen zipbe teszi a plannert és a fotókat; betöltés előtt a Lumi rákérdez, és a mostani állapotot is elmenti. A régi `.json` mentések is megnyílnak. Azok a fotók, amelyeket már sem a planner, sem egy mentés nem használ, egy hónap után a Lomtárba kerülnek.
 
 ## Fejlesztés
 
@@ -43,6 +45,7 @@ npm ci
 npm start        # az app indítása
 npm test         # dátum- és szövegértelmező tesztek
 npm run smoke    # a valódi ablak végigkattintása, ideiglenes adatokkal
+npm run features # a második kör: ismétlődések, mentés fotókkal, nagyítás, új telefonos kód
 npm run dist     # telepítő a dist mappába
 ```
 
@@ -51,6 +54,7 @@ Egy `v1.0.1` formájú címke feltöltése automatikusan új kiadást készít.
 | Hely | Mi van benne |
 |---|---|
 | `phone.js` | emlékeztetők küldése a telefonra |
+| `zip.js` | a mentésfájl: planner és fotók egy zipben |
 | `main.js`, `preload.js` | ablak, fájlok, értesítések |
 | `app/` | a felület; `lib.js` a dátumlogika, `lang.js` a szövegek minden nyelven, `theme.js` a témák, `check.js` az adatok ellenőrzése |
 | `build/installer.nsh` | a telepítő nyelvválasztója |

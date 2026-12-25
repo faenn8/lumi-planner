@@ -79,3 +79,23 @@ test('Hungarian clock words', () => {
   p('fogorvos fél 5-kor', { text: 'fogorvos', time: '16:30' }); p('reggel fél 8-kor futás', { text: 'futás', time: '07:30' }); p('este háromnegyed 8-kor mozi', { text: 'mozi', time: '19:45' }); p('vacsora negyed 9', { time: '08:15' }); p('fogorvos 3-kor', { time: '15:00' }); p('hajnali 3-kor repülő', { text: 'repülő', time: '03:00' });
   p('vonat 16.30-kor', { text: 'vonat', time: '16:30' }); p('ma este 8', { time: '20:00', day: base }); p('ebéd délben', { text: 'ebéd', time: '12:00' }); p('buli éjfélkor', { text: 'buli', time: '00:00', day: '2026-12-26' }); p('Tee um halb 5', { text: 'Tee', time: '16:30' }); p('call at half past 4', { text: 'call', time: '16:30' }); p('lunch quarter to 1pm', { time: '12:45' }); p('Zug um 5 Uhr', { time: '05:00' });
 });
+test('"every" only counts right before the day', () => {
+  p('minden számlát pénteken befizetni', { text: 'minden számlát befizetni', day: base, rep: '' }); p('pay every bill on friday', { rep: '', day: base }); p('edzés minden pénteken', { text: 'edzés', rep: 'w' }); p('gym every mon wed fri 7am', { rep: 'w' });
+});
+test('hétfőnként and the like repeat', () => {
+  p('hétfőnként 18:00 edzés', { text: 'edzés', time: '18:00', rep: 'w', day: '2026-12-28' }); p('edzés keddenként és csütörtökönként 7:00', { text: 'edzés', rep: 'w', days: ['2026-12-29', '2026-12-31'] }); p('esténként 8-kor gyógyszer', { text: 'gyógyszer', rep: 'd', time: '20:00' });
+  p('mondays 9am standup', { text: 'standup', rep: 'w', day: '2026-12-28' }); p('Müll montags', { text: 'Müll', rep: 'w' }); p('hetenként takarítás', { rep: 'w' }); p('naponként séta', { rep: 'd' });
+});
+test('how long something takes is not when it starts', () => {
+  for (const l of ['film 2:15 hosszú', 'film 2:15 long', 'videó 1:30 hosszúságú', 'Film 2:15 lang']) p(l, { text: l, day: '', time: '' });
+  p('film 2:15', { unsure: true, time: '' }); p('film 02:15', { time: '02:15' }); p('film 2:15-kor', { text: 'film', time: '14:15' }); p('film éjjel 2:15', { time: '02:15' }); p('call at 2:15', { text: 'call', time: '14:15' }); p('film 20:15', { time: '20:15' }); p('call 2:15pm', { time: '14:15' });
+});
+test('órakor', () => {
+  p('vonat 4 órakor', { text: 'vonat', time: '16:00' }); p('reggel 8 órakor vonat', { text: 'vonat', time: '08:00' }); p('vonat holnap 16 órára', { text: 'vonat', time: '16:00', day: '2026-12-26' }); p('vonat 16 óra 20 perckor', { text: 'vonat', time: '16:20' }); p('8 óra alvás', { text: '8 óra alvás', time: '' });
+});
+test('one repeating event with several days, and days taken out', () => {
+  const e = { day: '2026-12-28', rep: 'w', wd: [0, 2, 4], ex: ['2027-01-04'] }, L = []; for (let i = 0; i < 14; i++) if (occurs(e, add('2026-12-28', i))) L.push(add('2026-12-28', i)); assert.deepEqual(L, ['2026-12-28', '2026-12-30', '2027-01-01', '2027-01-06', '2027-01-08']);
+  const b = { day: '2026-12-30', rep: 'b', wd: [0, 2] }; assert.deepEqual(['2026-12-30', '2027-01-04', '2027-01-06', '2027-01-11', '2027-01-13'].map(d => occurs(b, d)), [true, false, false, true, true]);
+  assert.ok(!occurs({ day: '2026-12-25', rep: 'd', ex: ['2026-12-26'] }, '2026-12-26')); assert.equal(reminders([{ id: 'x', text: 'a', time: '10:00', ...e, ex: ['2026-12-28'] }], new Date(2026, 11, 28, 9, 52)).length, 0);
+  assert.ok(occurs({ day: '2027-02-28', dom: 31, rep: 'm' }, '2027-03-31')); assert.ok(!occurs({ day: '2027-02-28', dom: 31, rep: 'm' }, '2027-03-28')); assert.equal(nextDue({ day: '2026-12-31', rep: 'd' }), '2027-01-01');
+});
