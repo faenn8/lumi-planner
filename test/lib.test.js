@@ -48,3 +48,7 @@ test('what the phone gets in advance', () => {
   assert.deepEqual(L.filter(r => r.title === 'Pills').map(r => new Date(r.at).getDate()), [6, 7, 8]);
   assert.equal(L.length, 5);
 });
+test('an event two minutes away still reaches the phone', () => {
+  const now = new Date(2027, 0, 5, 21, 25), L = require('../app/lib.js').upcoming([{ id: 'a', text: 'Test', day: '2027-01-05', time: '21:27', prep: 0, rep: '' }], now, 71);
+  assert.equal(L.length, 1); assert.ok(L[0].at <= now); assert.match(L[0].body, /Starting soon/);
+});

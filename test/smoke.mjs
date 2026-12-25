@@ -51,6 +51,9 @@ try {
   const code = await page.textContent('#topic'), planned = pushed.filter(x => x.delay); assert.match(code, /^lumi-/); assert.ok(planned.length >= 2); assert.ok(planned.every(x => x.topic === code)); assert.ok(planned.some(x => x.title === 'dentist'));
   await page.click('[data-a=phoneTest]'); await page.waitForSelector('text=It should reach your phone'); assert.ok(pushed.some(x => x.title === 'Hello from Lumi'));
   if (shots) { await page.locator('#topic').scrollIntoViewIfNeeded(); await shot('phone'); }
+  const soon = new Date(Date.now() + 2 * 6e4), hm = [soon.getHours(), soon.getMinutes()].map(x => String(x).padStart(2, '0')).join(':');
+  await go('today'); await page.fill('#quickT', 'last minute thing ' + hm); await page.press('#quickT', 'Enter'); await page.waitForTimeout(1500);
+  const late = pushed.filter(x => x.title === 'last minute thing'); assert.equal(late.length, 1); assert.equal(late[0].delay, undefined); await go('setup');
   const n = pushed.length; await page.click('[data-a=phone]'); await page.waitForTimeout(500); assert.equal(pushed.slice(n).filter(x => x.m === 'DELETE').length, planned.length);
   await page.click('[data-a=ptray]'); await page.waitForTimeout(150);
   const before = file(); await app.close();

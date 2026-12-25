@@ -14,7 +14,7 @@ test('sends ahead once, updates, and takes back', async () => {
   await s.p.sync(s.job([])); assert.deepEqual(s.log[2], { del: s.log[0].sequence_id });
 });
 test('leaves out what is past or more than three days away', async () => {
-  const s = setup(); await s.p.sync(s.job([item('old', s.t - 1), item('far', s.t + 80 * H)])); assert.equal(s.log.length, 0);
+  const s = setup(); await s.p.sync(s.job([item('old', s.t - 30 * H), item('far', s.t + 80 * H)])); assert.equal(s.log.length, 0);
   const b = item('b', s.t + H); await s.p.sync(s.job([b])); s.t += 2 * H; await s.p.sync(s.job([])); assert.equal(s.log.length, 1, 'a delivered one is not taken back');
 });
 test('tries again after being offline', async () => {
@@ -25,3 +25,7 @@ test('private mode leaks nothing', async () => {
   const s = setup(); await s.p.sync(s.job([item('a|secret', s.t + H)], true)); assert.ok(!/Dentist|16:00|secret/.test(JSON.stringify(s.log)));
 });
 test('codes are hard to guess and easy to type', () => { assert.match(newTopic(), /^lumi(-[a-z2-9]{4}){3}$/); assert.notEqual(newTopic(), newTopic()); });
+test('something added at the last minute goes out at once, and only once', async () => {
+  const s = setup(), a = item('a', s.t - 8 * 6e4); await s.p.sync(s.job([a])); assert.equal(s.log.length, 1); assert.equal(s.log[0].delay, undefined);
+  s.t += 6e4; await s.p.sync(s.job([{ ...a, body: 'Starting soon.' }])); await s.p.sync(s.job([])); assert.equal(s.log.length, 1);
+});

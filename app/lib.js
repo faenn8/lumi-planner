@@ -70,13 +70,14 @@ function reminders(events, now) {
     const [h, m] = e.time.split(':').map(Number), at = dt(day); at.setHours(h, m);
     const L = [['soon', 10, `At ${e.time}. Ten minutes to go.`]];
     if (+e.prep > 10) L.push(['ready', +e.prep, `Start getting ready now. It is at ${e.time}.`]);
-    for (const [kind, before, body] of L) { const late = now - (at - before * 6e4); if (late >= 0 && late < Math.min(before, 10) * 6e4) out.push({ key: [e.id, day, e.time, kind].join('|'), title: e.text, body }); }
+    for (const [kind, before, body] of L) { const late = now - (at - before * 6e4); if (late >= 0 && late < Math.min(before, 10) * 6e4) out.push({ key: [e.id, day, e.time, kind].join('|'), title: e.text, body: kind === 'soon' && late > 9e4 ? `At ${e.time}. Starting soon.` : body, at: at - before * 6e4 }); }
   }
   return out;
 }
-// everything that should reach the phone in the next `hours`, with the moment it is due
+// everything that should reach the phone in the next `hours`, with the moment it is due.
+// Something added at the last minute has its moment behind it already; reminders() still lists it, so it goes out at once.
 function upcoming(events, now, hours) {
-  const out = [], t0 = iso(now), end = +now + hours * 36e5;
+  const out = reminders(events, now), t0 = iso(now), end = +now + hours * 36e5;
   for (let day = t0; +dt(day) < end + 864e5; day = add(day, 1)) for (const e of events) {
     if (!e.time || !occurs(e, day)) continue;
     const [h, m] = e.time.split(':').map(Number), at = dt(day); at.setHours(h, m);

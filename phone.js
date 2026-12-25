@@ -18,7 +18,7 @@ function create({ base, load, save, fetch, now = Date.now }) {
     }
     for (const [id, m] of [...want].sort((a, b) => a[1].at - b[1].at)) {
       const sig = hash(JSON.stringify(m)), wait = m.at - now();
-      if (sent[id]?.sig === sig || wait <= 0) continue;
+      if (sent[id]?.sig === sig || (wait <= 0 && (sent[id] || wait < -864e5))) continue; // a late one goes out now, but only once
       await post(topic, { title: m.title, message: m.message, sequence_id: id, ...(wait > 12000 ? { delay: String(Math.floor(m.at / 1000)) } : {}) });
       sent[id] = { at: m.at, sig, topic }; save(sent);
     }

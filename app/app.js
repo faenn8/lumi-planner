@@ -309,7 +309,7 @@ function remind(){if(!ready||!set_().ring)return;const now=new Date(),L=reminder
 // the phone gets the next three days in advance; ticking off, moving or deleting something takes its reminder back
 let phoneT,phoneErr='';const phoneSoon=()=>{clearTimeout(phoneT);phoneT=setTimeout(phoneSync,800)};
 async function phoneSync(){if(!ready||!pref.phoneTopic)return;const now=new Date(),L=!set_().ring?[]:upcoming(dates(),now,71).filter(r=>!dd(r.key.split('|')[1]).ev.includes(r.key.split('|')[0]));
-  if(set_().ring)for(const b of due()){const at=dt(b.day);at.setHours(9,0);if(at>now&&at-now<71*36e5)L.push({key:b.id+'|'+b.day+'|bill',title:b.text+' is due today',body:cash(b.amount),at:+at})}
+  if(set_().ring)for(const b of due()){const at=dt(b.day);at.setHours(9,0);if((at>now||b.day===today())&&at-now<71*36e5)L.push({key:b.id+'|'+b.day+'|bill',title:b.text+' is due today',body:cash(b.amount),at:+at})}
   let e;try{e=await api.phoneSync(L.sort((a,b)=>a.at-b.at))}catch{e='failed'}
   if(!!e!==!!phoneErr){phoneErr=e;if(tab==='setup')render()}}
 let lm=new Date().getMinutes(),ld=today();
