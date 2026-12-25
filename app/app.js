@@ -45,7 +45,7 @@ const ico=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${I
 const S=new Map(),api=window.planner;let ready=false,undo=null,pref={},saving=false,again=false,failed=false;
 const all=k=>[...S].filter(([,d])=>d.k===k).map(([id,d])=>({id,...d})).sort((a,b)=>(a.at0||0)-(b.at0||0));
 const doc=(id,b)=>structuredClone(S.get(id)||b);
-const set_=()=>({name:'',title:'Pinknight',look:'night',sign:'Ft',water:8,move:30,ring:true,off:['content','faith'],pat:{},...S.get('settings')});
+const set_=()=>({name:'',title:'Lumi',look:'night',sign:'Ft',water:8,move:30,ring:true,off:['content','faith'],pat:{},...S.get('settings')});
 function say(t,b){$('note').hidden=!t;$('note').textContent=t||'';if(b){const e=document.createElement('button');e.textContent=b[1];e.dataset.a=b[0];$('note').append(e)}}
 async function save(){ // one write at a time; the newest state always wins
   if(saving){again=true;return}saving=true;
@@ -175,8 +175,8 @@ content(){const P=all('post');return head('make it cute','Content and <i>social<
 faith(){const t=sub.faith||'v';return head('be still','My <i>faith</i>','',btn('new',t==='v'?'verse':'prayer','Add','go'))+tabsOf('faith',[['v','Verses'],['p','Prayers']])+(t==='v'?(all('verse').length?verse():'')+card('My verses',list(all('verse'),v=>li(v,`<span class="sm">${esc(v.ref)}</span>`),'Add the ones you love. One shows on Today, and it changes daily.')):card('Prayers',list(all('prayer'),p=>tickLi(p),'Tick one when it’s answered.')))},
 setup(){const s=set_(),f=(k,l,x='')=>`<label class="f">${l}<input id="s_${k}" data-f="settings|${k}" value="${esc(s[k])}" ${x}></label>`,c=(a,on_,l,h)=>`<li><label><input type="checkbox" data-a="${a}" ${on_?'checked':''}><span>${l}<span class="sm dim" style="display:block">${h}</span></span></label></li>`;
   return head('make it yours','My <i>settings</i>')+`<div class="cols"><div class="g" style="gap:20px">${card('Look',`<div class="row" role="group" aria-label="Look">${btn('look','night','Pink at night','',`aria-pressed="${s.look==='night'}"`)}${btn('look','pink','Bright pink','',`aria-pressed="${s.look==='pink'}"`)}</div>`)}${card('Names and numbers',f('name','What should I call you?','maxlength="40"')+f('title','Planner name','maxlength="40"')+f('sign','Money sign','maxlength="5"')+f('water','Glasses of water a day','type="number" min="1" max="16"')+f('move','Minutes of moving a day','type="number" min="5" max="300"'))}
-  ${card('Reminders and Windows',`<ul>${c('ring',s.ring,'Remind me about fixed times','Ten minutes before, and when it’s time to get ready. Bills on the day they’re due.')}${c('ptray',pref.tray,'Keep running when I close the window','Needed for reminders. It sits by the clock.')}${c('pauto',pref.autostart,'Start with Windows','Opens quietly in the background.')}</ul><p class="sm">${pref.hotkey?'Press Ctrl + Shift + Space anywhere to catch a thought.':'Another program is using Ctrl + Shift + Space, so the quick-capture shortcut is off.'}</p>${btn('ping','','Send a test reminder')}`)}
-  ${card('Your data',`<p>Everything stays in one file on this computer. A copy is made each day you open the app, and the last 14 are kept. Photos are in the data folder, not in the backup file.</p><div class="row">${btn('expo','','Save a backup')}${btn('impo','','Open a backup')}${btn('fold_','','Open data folder')}</div><p class="sm dim">Pinknight ${esc(pref.version||'')}</p>`)}</div>
+  ${card('Reminders and Windows',`<ul>${c('ring',s.ring,'Remind me about fixed times','Ten minutes before, and when it’s time to get ready. Bills on the day they’re due.')}${c('ptray',pref.tray,'Keep running when I close the window','Needed for reminders. It sits by the clock.')}${c('pauto',pref.autostart,'Start with Windows','Opens quietly in the background.')}</ul><p class="sm">${pref.hotkey?'Press Ctrl + Shift + Space anywhere and a small window opens for your thought.':'Another program is using Ctrl + Shift + Space. Right-click the Lumi icon by the clock to catch a thought instead.'}</p>${btn('ping','','Send a test reminder')}`)}
+  ${card('Your data',`<p>Everything stays in one file on this computer. A copy is made each day you open the app, and the last 14 are kept. Photos are in the data folder, not in the backup file.</p><div class="row">${btn('expo','','Save a backup')}${btn('impo','','Open a backup')}${btn('fold_','','Open data folder')}</div><p class="sm dim">Lumi ${esc(pref.version||'')}</p>`)}</div>
   ${card('Folders',`<p>Click a pattern to change it. Untick folders you don’t need; nothing inside is deleted.</p><ul><li><span class="grow">Today banner</span><button data-a="pat" data-id="banner" class="${pat('banner')}" aria-label="Change banner pattern" style="width:64px"></button></li>${FOLD.map(([k,t])=>`<li><label><input type="checkbox" data-a="fold" data-id="${k}" ${s.off.includes(k)?'':'checked'}>${t}</label><button data-a="pat" data-id="${k}" class="${pat(k)}" aria-label="Change pattern for ${t}" style="width:64px"></button></li>`).join('')}</ul>`)}</div>`}
 };
 function verse(){const v=all('verse'),x=v[Math.abs(diff('2027-01-01',today()))%v.length];return `<section class="card raspc"><p class="tag" style="color:#ffd3e2">verse of the day</p><h2><i>${esc(x.text)}</i></h2><p>${esc(x.ref)}</p></section>`}
@@ -189,7 +189,7 @@ function render(force){
   const s=set_();if(document.documentElement.dataset.look!==s.look){document.documentElement.dataset.look=s.look;api.theme(s.look==='night')}
   const n=all('task').filter(t=>!t.done&&!t.day&&!t.someday).length,c=k=>tab===k?'aria-current="page"':'';
   const nav=(k,t)=>`<button data-a="go" data-id="${k}" ${c(k)}>${ico(k)}${t}</button>`;
-  $('side').innerHTML=`<b>${esc(s.title||'Pinknight')}</b>${nav('today','Today')}${nav('week','This week')}${nav('calendar','Calendar')}${nav('thoughts','Thoughts'+(n?` (${n})`:''))}<span class="h">My folders</span>${FOLD.filter(f=>!s.off.includes(f[0])).map(([k,t])=>`<button data-a="go" data-id="${k}" ${c(k)}><span class="fold ${pat(k)}"></span>${t}</button>`).join('')}<span class="h">More</span>${nav('setup','Settings')}`;
+  $('side').innerHTML=`<b>${esc(s.title||'Lumi')}</b>${nav('today','Today')}${nav('week','This week')}${nav('calendar','Calendar')}${nav('thoughts','Thoughts'+(n?` (${n})`:''))}<span class="h">My folders</span>${FOLD.filter(f=>!s.off.includes(f[0])).map(([k,t])=>`<button data-a="go" data-id="${k}" ${c(k)}><span class="fold ${pat(k)}"></span>${t}</button>`).join('')}<span class="h">More</span>${nav('setup','Settings')}`;
   const op=[...$('view').querySelectorAll('details[open]')].map(d=>d.id);
   $('view').innerHTML=V[tab]();op.forEach(i=>{if($(i))$(i).open=true});
   if($('dial')){$('dial').innerHTML=FACE;drawT(true)}
@@ -240,10 +240,10 @@ const A={
   nodeDel(i){const m=doc(mapId),gone=new Set([i]);nodeId=m.nodes.find(x=>x.i===i).p;for(let n=-1;n!==gone.size;){n=gone.size;for(const x of m.nodes)if(gone.has(x.p))gone.add(x.i)}m.nodes=m.nodes.filter(x=>!gone.has(x.i));put([[mapId,m]],gone.size>1?gone.size+' bubbles removed':'Bubble removed')},
   look(v){put([['settings',{...set_(),k:'settings',look:v}]])},ring(){const s=set_();put([['settings',{...s,k:'settings',ring:!s.ring}]])},
   async ptray(){pref=await api.prefs({tray:!pref.tray});render(true)},async pauto(){pref=await api.prefs({autostart:!pref.autostart});render(true)},
-  ping(){api.notify('Hello from Pinknight','Reminders work. That’s all.')},fold_(){api.folder()},
+  ping(){api.notify('Hello from Lumi','Reminders work. That’s all.')},fold_(){api.folder()},
   async expo(){try{if(await api.export(Object.fromEntries(S)))toast('Backup saved')}catch{toast('The backup could not be saved')}},
-  async impo(){let x;try{x=await api.import()}catch{return toast('That file is not a Pinknight backup')}if(!x)return;
-    const ok=typeof x==='object'&&!Array.isArray(x)&&Object.values(x).every(d=>d&&typeof d==='object'&&typeof d.k==='string'&&(!K[d.k]||typeof d.text==='string'));if(!ok||!Object.keys(x).length)return toast('That file is not a Pinknight backup');
+  async impo(){let x;try{x=await api.import()}catch{return toast('That file is not a Lumi backup')}if(!x)return;
+    const ok=typeof x==='object'&&!Array.isArray(x)&&Object.values(x).every(d=>d&&typeof d==='object'&&typeof d.k==='string'&&(!K[d.k]||typeof d.text==='string'));if(!ok||!Object.keys(x).length)return toast('That file is not a Lumi backup');
     put([...[...S.keys()].filter(k=>!(k in x)).map(k=>[k,null]),...Object.entries(x)],'Backup opened')},
   go(v){if(v==='today')cur=today();if(v==='maps')mapId=null;go(v)},sub(k){sub[tab]=k;render(true)},bills(){sub.money='b';go('money')},
   dayTo(d){cur=d;go('today')},dayW(d){cur=d;render(true)},wk(n){cur=add(cur,+n);render(true)},
@@ -289,7 +289,7 @@ let timer=ls.get(TK)||{left:900,run:false},ac=null;
 const saveT=()=>ls.set(TK,timer),left=()=>timer.run?Math.max(0,Math.ceil((timer.end-Date.now())/1000)):timer.left;
 const pt=(r,m)=>{const a=m/60*2*Math.PI;return[150+r*Math.sin(a),150-r*Math.cos(a)]};
 const FACE='<circle cx="150" cy="150" r="147" fill="#ee6a9f"/><circle cx="150" cy="150" r="132" fill="#fff"/>'+Array.from({length:12},(_,i)=>{const p=pt(115,i*5);return `<text x="${p[0]}" y="${p[1]}">${i*5}</text>`}).join('')+'<path id="wedge" fill="#8c1045"/><circle cx="150" cy="150" r="15" fill="#ffdf7e"/>';
-function drawT(b){const s=left();document.title=timer.run?Math.ceil(s/60)+' min left':'Pinknight';if(!$('wedge'))return;
+function drawT(b){const s=left();document.title=timer.run?Math.ceil(s/60)+' min left':'Lumi';if(!$('wedge'))return;
   const m=Math.min(s/60,59.999),e=pt(95,m);$('wedge').setAttribute('d',s?`M150 150L150 55A95 95 0 ${m>30?1:0} 1 ${e[0]} ${e[1]}Z`:'');$('left').textContent=s?Math.floor(s/60)+':'+pad(s%60):'Time’s up';
   if(b)$('tbtns').innerHTML='<span class="sm">Timer:</span>'+btn('tgo','',timer.run?'Pause':s?'Start':'5 more')+(timer.run?btn('tmore','','Add 5')+btn('tset',15,'Reset'):[5,15,25,45].map(x=>btn('tset',x,x,'',`aria-label="${x} minutes" aria-pressed="${s===x*60}"`)).join(''))}
 function beepInit(){try{ac=ac||new AudioContext();ac.resume()}catch{}}
@@ -298,10 +298,10 @@ let drag=false;const turn=e=>{const r=$('dial').getBoundingClientRect(),x=e.clie
 document.addEventListener('pointerdown',e=>{if(e.target.closest('#dial')&&!timer.run){drag=true;turn(e)}});
 document.addEventListener('pointermove',e=>{if(drag&&$('dial'))turn(e)});
 for(const n of['pointerup','pointercancel'])document.addEventListener(n,()=>drag=false);
-const rung=new Set(ls.get('pinknight-rung')||[]);
+const rung=new Set(ls.get('lumi-rung')||[]);
 function remind(){if(!ready||!set_().ring)return;const now=new Date(),L=reminders(dates(),now).filter(r=>!dd(r.key.split('|')[1]).ev.includes(r.key.split('|')[0]));
   if(now.getHours()>=9)for(const b of due().filter(b=>b.day===today()))L.push({key:b.id+'|'+b.day+'|bill',title:b.text+' is due today',body:cash(b.amount)});
-  for(const r of L)if(!rung.has(r.key)){rung.add(r.key);ls.set('pinknight-rung',[...rung].slice(-300));api.notify(r.title,r.body)}}
+  for(const r of L)if(!rung.has(r.key)){rung.add(r.key);ls.set('lumi-rung',[...rung].slice(-300));api.notify(r.title,r.body)}}
 let lm=new Date().getMinutes(),ld=today();
 setInterval(()=>{if(timer.run){if(left()<=0){timer={left:0,run:false};saveT();drawT(true);beep();toast('Time’s up. Stop, stretch, or take 5 more.');if(!document.hasFocus())api.notify('Time’s up','Stop, stretch, or take 5 more.')}else drawT()}
   const n=new Date().getMinutes();if(n!==lm){lm=n;remind();const d=today();if(d!==ld){if(cur===ld)cur=d;ld=d}if(tab==='today'&&ready)render()}},1000);
@@ -312,6 +312,8 @@ setInterval(()=>{if(timer.run){if(left()<=0){timer={left:0,run:false};saveT();dr
   try{const r=await api.load();for(const[k,d]of Object.entries(r.data))S.set(k,d);pref=await api.prefs();ready=true;$('main').inert=false;say(r.note||'')}
   catch{return say('Your planner could not be opened. Close the app and start it again; nothing was changed.')}
   render(true);remind();
-  api.onCapture(()=>{if(!$('dlg').open)$('capText').focus()});
+  api.onThought(async(id,text)=>{put([[newId('task'),{k:'task',text,day:'',min:15,star:0,steps:[],done:false,at0:Date.now()}]],'Saved to Thoughts');
+    while(saving)await new Promise(r=>setTimeout(r,20));api.thoughtSaved(id,!failed)});
+  api.ready();
 })();
 }

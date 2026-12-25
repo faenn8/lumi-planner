@@ -1,4 +1,4 @@
-# Pinknight
+# Lumi
 
 ADHD-barát élettervező 2027-re, Windowsra: sötét, kártyás vezérlőpult, rózsaszínben. Internet és fiók nélkül működik.
 
@@ -6,7 +6,7 @@ ADHD-barát élettervező 2027-re, Windowsra: sötét, kártyás vezérlőpult, 
 
 ## Telepítés
 
-1. Töltsd le a `Pinknight-Setup-….exe` fájlt a **Releases** oldalról, és indítsd el.
+1. Töltsd le a `Lumi-Setup-….exe` fájlt a **Releases** oldalról, és indítsd el.
 2. A Windows figyelmeztethet, hogy ismeretlen a kiadó, mert a telepítő nincs aláírva. **További információ**, majd **Futtatás mindenképpen**.
 
 ## Mit tud
@@ -18,7 +18,9 @@ ADHD-barát élettervező 2027-re, Windowsra: sötét, kártyás vezérlőpult, 
 - **My 2027:** életkerék és az év pixelekben. **Maps:** buborékos gondolattérkép.
 - **Mappák:** víziótábla, könyvtár, rutinok, pénz, egészség, személyes, vásárlás, és ha kell, tartalom és hit.
 - **Windows-értesítések:** tíz perccel előbb, és amikor készülődni kell. Ehhez az app az óra mellett fut tovább.
-- **Ctrl + Shift + Space:** gondolat elkapása bárhonnan.
+- **Ctrl + Shift + Space:** bárhonnan felugrik egy kis ablak, beírod a gondolatot, Enter, és mész tovább.
+
+  ![Capture](docs/capture.png)
 - Két kinézet: éjszakai és világos rózsaszín.
 
 | Maps | My 2027 |
@@ -27,7 +29,7 @@ ADHD-barát élettervező 2027-re, Windowsra: sötét, kártyás vezérlőpult, 
 
 ## Hol vannak az adataim?
 
-Csak a gépeden, a `%APPDATA%\Pinknight` mappában. Naponta készül másolat, az utolsó 14 marad meg. Semmi nem kerül fel az internetre, és ebben a tárolóban sincs személyes adat. A mentésfájl a fotókat nem tartalmazza; azok a `photos` mappában vannak.
+Csak a gépeden, a `%APPDATA%\Lumi` mappában. Ha korábban a Pinknight nevű változatot használtad, az első indulás átmásolja az adataidat, és a régi mappát is meghagyja. Naponta készül másolat, az utolsó 14 marad meg. Semmi nem kerül fel az internetre, és ebben a tárolóban sincs személyes adat. A mentésfájl a fotókat nem tartalmazza; azok a `photos` mappában vannak.
 
 ## Fejlesztés
 

@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en" data-look="night">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Catch a thought</title>
+<link rel="stylesheet" href="style.css">
+<style>
+html,body{height:100%;margin:0;overflow:hidden}
+#q{height:100%;box-sizing:border-box;padding:18px 20px;display:flex;flex-direction:column;justify-content:center;gap:10px;border:2px solid var(--pink,#ee6a9f);-webkit-app-region:drag}
+#q>div{display:flex;gap:10px}#q input{flex:1;min-width:0;font-size:17px}#q input,#q button{-webkit-app-region:no-drag}#q p{margin:0;font-size:13px}
+</style>
+</head>
+<body>
+<form id="q"><div><input id="t" aria-label="Catch a thought" placeholder="What’s on your mind?" autocomplete="off" maxlength="300" autofocus><button class="go">Save</button></div>
+<p id="m" role="status">Enter saves it to Thoughts. Esc closes.</p></form>
+<script src="capture.js"></script>
+</body>
+</html>
