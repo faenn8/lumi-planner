@@ -87,7 +87,7 @@ function create() {
   });
 }
 const live = new Set();
-function notify(title, body) { if (!Notification.isSupported()) return; const n = new Notification({ title: String(title).slice(0, 120), body: String(body).slice(0, 240), icon: ICON }); live.add(n); n.on('click', () => { live.delete(n); show(); }); n.on('close', () => live.delete(n)); n.show(); }
+function notify(title, body) { if (process.env.LUMI_DATA || !Notification.isSupported()) return; /* the first one points the Start menu icon at the running program, so never from a test */ const n = new Notification({ title: String(title).slice(0, 120), body: String(body).slice(0, 240), icon: ICON }); live.add(n); n.on('click', () => { live.delete(n); show(); }); n.on('close', () => live.delete(n)); n.show(); }
 function applyPrefs() {
   if (prefs.tray && !tray) {
     tray = new Tray(nativeImage.createFromPath(ICON).resize({ width: 16, height: 16 })); tray.setToolTip('Lumi'); tray.on('click', () => show());
