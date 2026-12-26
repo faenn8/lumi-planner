@@ -368,7 +368,9 @@ const V = {
         tr('One thing a day is plenty.'),
         btn('wk', -7, tr('Earlier')) + btn('dayW', today(), tr('This week')) + btn('wk', 7, tr('Later')),
       ) +
-      `<div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr))">${[0, 1, 2, 3, 4, 5, 6]
+      `<div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr))">${[
+        0, 1, 2, 3, 4, 5, 6,
+      ]
         .map(i => {
           const d = add(M, i),
             a =
@@ -604,7 +606,9 @@ const V = {
             tr('This week'),
             `<ul>${H.map(
               h =>
-                `<li style="flex-wrap:wrap"><span style="flex:1 1 100%;overflow-wrap:anywhere">${esc(h.text)}</span>${[0, 1, 2, 3, 4, 5, 6]
+                `<li style="flex-wrap:wrap"><span style="flex:1 1 100%;overflow-wrap:anywhere">${esc(h.text)}</span>${[
+                  0, 1, 2, 3, 4, 5, 6,
+                ]
                   .map(i => {
                     const d = add(M, i);
                     return `<label class="sm" style="flex:none;display:grid;justify-items:center;gap:2px">${wd1(i)}<input type="checkbox" data-a="hab" data-id="${h.id}|${d}" ${dd(d).h.includes(h.id) ? 'checked' : ''} aria-label="${esc(h.text + ', ' + long(d))}"></label>`;

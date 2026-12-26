@@ -316,6 +316,10 @@ test('an hour that is over today means the evening', () => {
   q('szombaton 10-kor piac', { day: '2027-01-02', time: '10:00' });
   q('minden nap 7-kor torna', { time: '07:00' });
   q('gyógyszer 08:00', { time: '08:00' });
+  q('gyógyszer 08:00-kor', { time: '08:00' }); // written like a digital clock: morning
+  q('december 26-án 7-kor vacsora', { time: '19:00', day: sat });
+  q('ma 9-kor hívás', { time: '09:00' }, new Date(2026, 11, 26, 22, 0)); // both are over
+  q('ma 9-től 5-ig munka', { text: 'munka (9–5)', time: '09:00' });
   p('vacsora 7-kor', { time: '07:00', day: '2026-12-30' }, '2026-12-30', half); // another day is on screen
 });
 test('the small hours still to come', () => {

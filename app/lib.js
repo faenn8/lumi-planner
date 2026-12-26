@@ -609,7 +609,7 @@
     }
     if (time && !rep && !rel && day === real && time <= hour) {
       const eve = pad(+time.slice(0, 2) + 12) + time.slice(2);
-      if (bare && named !== 'date' && time < '12' && eve > hour)
+      if (bare && time < '12' && eve > hour)
         time = eve; // "7-kor" in the afternoon is tonight
       else if (wee && (!named || (wee === 'night' && named === 'today'))) {
         day = add(day, 1);
