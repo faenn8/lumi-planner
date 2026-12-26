@@ -88,6 +88,7 @@ try {
   await page.click('#view li >> text=House');
   await settled(async () => assert.match(await page.textContent('.bub.c'), /Kávéfőző/));
   // the window opens where it was left
+  delete process.env.SIZE; // from here on the sizes are the test's own
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()[0].setBounds({ x: 40, y: 30, width: 1000, height: 640 }),
   );
