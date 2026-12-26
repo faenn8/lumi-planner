@@ -291,19 +291,18 @@
     );
     s = s.replace(re(Object.keys(PARTS).join('|')), x => 'minden ' + PARTS[x.toLowerCase()]);
 
-    s = s.replace(re('(tizen)?két órakor'), (_, x = '') => x + 'kettőkor');
     s = s.replace(re('(csüt|sze|szer|szo|szomb|pén|pént)\\.'), '$1');
     const spoken = new Map(); // to give back the word if it turns out not to be the time
-    // "nyolckor", "fél tízkor", "hét órakor". On its own, "egykor" means "once".
+    // "nyolckor", "fél tízkor", "hét órakor", "két órakor". On its own, "egykor" means "once".
     s = s.replace(
       re(
         '(' +
           HOURS.slice(1).join('|') +
-          ')(?:kor| ?órakor)|(?<=(?:délután|hajnali|éjjel|fél|negyed|háromnegyed) )(egy)(?:kor| ?órakor)|(egy) ?órakor',
+          ')(?:kor| ?órakor)|(?<=(?:délután|hajnali|éjjel|fél|negyed|háromnegyed) )(egy)(?:kor| ?órakor)|(egy|(?:tizen)?két) ?órakor',
         'giu',
       ),
       (w, x, y, z) => {
-        const n = HOURS.indexOf((x || y || z).toLowerCase()) + 1 + '-kor';
+        const n = HOURS.indexOf((x || y || z).toLowerCase().replace('két', 'kettő')) + 1 + '-kor';
         spoken.set(n, w);
         return n;
       },
@@ -663,7 +662,7 @@
     }
     if (time && !rep && !rel && day === real && time <= hour) {
       const eve = pad(+time.slice(0, 2) + 12) + time.slice(2);
-      if (bare && time < '12' && eve > hour)
+      if (bare && time < hour && time < '12' && eve >= hour)
         time = eve; // "7-kor" in the afternoon is tonight
       else if (wee && (!named || (wee === 'night' && named === 'today'))) {
         day = add(day, 1);

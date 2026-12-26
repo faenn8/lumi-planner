@@ -319,6 +319,9 @@ test('an hour that is over today means the evening', () => {
   q('gyógyszer 08:00-kor', { time: '08:00' }); // written like a digital clock: morning
   q('december 26-án 7-kor vacsora', { time: '19:00', day: sat });
   q('ma 9-kor hívás', { time: '09:00' }, new Date(2026, 11, 26, 22, 0)); // both are over
+  q('hívás 9-kor', { time: '09:00' }, new Date(2026, 11, 26, 9, 0)); // right now is not over yet
+  q('hívás 9-kor', { time: '21:00' }, new Date(2026, 11, 26, 9, 1));
+  q('hívás 9-kor', { time: '21:00' }, new Date(2026, 11, 26, 21, 0));
   q('ma 9-től 5-ig munka', { text: 'munka (9–5)', time: '09:00' });
   p('vacsora 7-kor', { time: '07:00', day: '2026-12-30' }, '2026-12-30', half); // another day is on screen
 });
@@ -400,6 +403,7 @@ test('short names of the days', () => {
 test('more endings and hours', () => {
   q('holnap két órakor fodrász', { text: 'fodrász', time: '14:00' });
   q('holnap tizenkét órakor ebéd', { text: 'ebéd', time: '12:00' });
+  q('holnap két órakor és tizenkét órakor gyógyszer', { text: 'gyógyszer', times: ['12:00', '14:00'] });
   q('március 5-e Kata szülinapja', { text: 'Kata szülinapja', day: '2027-03-05' });
   q('január 1-je pihenés', { text: 'pihenés', day: '2027-01-01' });
   same('január elsejétől diéta');
@@ -422,4 +426,6 @@ test('a line with its own time keeps its other numbers and words', () => {
   q('holnap 8:00 5 és 10 között választani', { text: '5 és 10 között választani', time: '08:00' });
   q('holnap délben 5-től 10-ig számolni', { text: '5-től 10-ig számolni', time: '12:00' });
   q('hatkor keltem, holnap 18:00 edzés', { text: 'hatkor keltem, edzés', day: '2026-12-27', time: '18:00' });
+  q('holnap 18:00 edzés, két órakor keltem', { text: 'edzés, két órakor keltem', time: '18:00' });
+  q('20 perc múlva hívni apát, tizenkét órakor ebéd', { text: 'hívni apát, tizenkét órakor ebéd', rel: true });
 });
