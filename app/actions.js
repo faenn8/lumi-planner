@@ -686,15 +686,25 @@ document.addEventListener('change', e => {
   live = null;
   put([field(e.target)]);
 });
-document.addEventListener('pointerdown', () => (held = true), true);
+let upT; // a new press waits for its own release, or the redraw takes the button away under it
+document.addEventListener(
+  'pointerdown',
+  () => {
+    clearTimeout(upT);
+    held = true;
+  },
+  true,
+);
 for (const n of ['pointerup', 'pointercancel'])
   document.addEventListener(
     n,
-    () =>
-      setTimeout(() => {
+    () => {
+      clearTimeout(upT);
+      upT = setTimeout(() => {
         held = false;
         if (stale) render();
-      }, 60),
+      }, 60);
+    },
     true,
   );
 document.addEventListener('focusout', () =>

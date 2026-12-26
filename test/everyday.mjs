@@ -244,7 +244,6 @@ try {
   eq(await meanwhile(13, 6, 51), 'Doctor (yesterday, 14:00), Meds (yesterday, 20:00)'); // the ticked one stays out
   eq(await meanwhile(18, 8, 30), 'Pills (yesterday, 08:00), Pills (08:00)');
 
-
   // "This week" at the side is this week, whichever day was opened before; the arrows still go elsewhere
   const weekShown = () => page.getAttribute('#win', 'data-f');
   const thisWeek = await page.evaluate(() => 'week-' + monday(today()) + '|win');
@@ -256,6 +255,23 @@ try {
   await page.evaluate(() => A.dayTo('2027-04-20'));
   await page.keyboard.press('Control+2');
   eq(await weekShown(), thisWeek);
+
+  // quick taps: the redraw left over from one tap must not take the button away under the next one
+  await go('today');
+  await page.clock.runFor(100); // the click above has its own redraw waiting
+  const glasses = () => page.evaluate(() => dd(cur).water),
+    had = await glasses(),
+    plus = await page.locator('[data-a=wat][data-id="1"]').boundingBox();
+  await page.mouse.move(plus.x + plus.width / 2, plus.y + plus.height / 2);
+  for (let i = 0; i < 5; i++) {
+    await page.mouse.down();
+    await page.clock.runFor(40);
+    await page.mouse.up();
+    await page.clock.runFor(30);
+  }
+  eq((await glasses()) - had, 5);
+  await page.clock.runFor(100);
+  eq(await page.textContent('.glass + .g .num'), `${had + 5} / 8`); // and the page caught up after the last one
 
   // every text can be read, in dark and light looks, on every page
   await page.evaluate(() => {
