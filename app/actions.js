@@ -285,7 +285,7 @@ const A = {
     if (v === 'money') moneyN = 100;
     if (v === 'maps') mapId = null;
     if (v === tab && v === 'calendar') mon = today().slice(0, 7);
-    if (v === tab && v === 'week') cur = today();
+    if (v === 'week') cur = today();
     go(v);
   },
   sub(k) {

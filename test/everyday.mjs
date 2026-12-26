@@ -244,6 +244,19 @@ try {
   eq(await meanwhile(13, 6, 51), 'Doctor (yesterday, 14:00), Meds (yesterday, 20:00)'); // the ticked one stays out
   eq(await meanwhile(18, 8, 30), 'Pills (yesterday, 08:00), Pills (08:00)');
 
+
+  // "This week" at the side is this week, whichever day was opened before; the arrows still go elsewhere
+  const weekShown = () => page.getAttribute('#win', 'data-f');
+  const thisWeek = await page.evaluate(() => 'week-' + monday(today()) + '|win');
+  await page.evaluate(() => A.dayTo('2027-04-20'));
+  await go('week');
+  eq(await weekShown(), thisWeek);
+  await page.click('#view [data-a=wk][data-id="7"]');
+  ok((await weekShown()) > thisWeek);
+  await page.evaluate(() => A.dayTo('2027-04-20'));
+  await page.keyboard.press('Control+2');
+  eq(await weekShown(), thisWeek);
+
   // every text can be read, in dark and light looks, on every page
   await page.evaluate(() => {
     const d = today();
