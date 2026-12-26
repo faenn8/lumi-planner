@@ -293,6 +293,7 @@
 
     s = s.replace(re('(tizen)?két órakor'), (_, x = '') => x + 'kettőkor');
     s = s.replace(re('(csüt|sze|szer|szo|szomb|pén|pént)\\.'), '$1');
+    const spoken = new Map(); // to give back the word if it turns out not to be the time
     // "nyolckor", "fél tízkor", "hét órakor". On its own, "egykor" means "once".
     s = s.replace(
       re(
@@ -301,11 +302,20 @@
           ')(?:kor| ?órakor)|(?<=(?:délután|hajnali|éjjel|fél|negyed|háromnegyed) )(egy)(?:kor| ?órakor)|(egy) ?órakor',
         'giu',
       ),
-      (_, x, y, z) => HOURS.indexOf((x || y || z).toLowerCase()) + 1 + '-kor',
+      (w, x, y, z) => {
+        const n = HOURS.indexOf((x || y || z).toLowerCase()) + 1 + '-kor';
+        spoken.set(n, w);
+        return n;
+      },
     );
     // "8 és 10 között": the same as from 8 to 10
     const DAYS = 'holnapután|holnap|ma|today|tomorrow|tonight|heute|morgen|übermorgen',
       CLOCK = '(\\d{1,2}(?::[0-5]\\d)?)';
+    // hours without minutes only count when nothing else in the line is a time
+    const other = (at, x) =>
+      re(
+        '\\d{1,2}:[0-5]\\d|\\d{1,2}(?:-?kor| ?órakor| uhr| ?[ap]m)|délben|éjfélkor|noon|midnight|mittags|mitternacht',
+      ).test(s.slice(0, at) + ' ' + s.slice(at + x.length));
     s = s.replace(
       re(
         CLOCK +
@@ -317,8 +327,8 @@
           CLOCK +
           '(?: uhr)?',
       ),
-      (x, a, b, c, d) =>
-        ((a || c) + (b || d)).split(':').length > 2 || re(DAYS + '|' + list).test(s)
+      (x, a, b, c, d, at) =>
+        ((a || c) + (b || d)).split(':').length > 2 || (re(DAYS + '|' + list).test(s) && !other(at, x))
           ? (a || c) + '-tól ' + (b || d) + '-ig'
           : x,
     );
@@ -511,7 +521,8 @@
       const [, part, a, ap, tol, b, end = ''] = m,
         half = /[ap]m/i.test(end),
         clock = a.includes(':') && b.includes(':'),
-        till = tol && /ig/i.test(end) && (clock || day || rep || re(DAYS + '|' + list).test(s));
+        till =
+          tol && /ig/i.test(end) && (clock || ((day || rep || re(DAYS + '|' + list).test(s)) && !other(m.index, m[0])));
       if (parseInt(a) < 24 && parseInt(b) <= 24 && (clock || half || /uhr/i.test(end) || till)) {
         const flip = parseInt(a) % 12 > parseInt(b) % 12,
           mark = ap || (half ? (/p/i.test(end) !== flip ? 'pm' : 'am') : /uhr/i.test(end) ? ' uhr' : tol ? '-kor' : '');
@@ -667,7 +678,9 @@
         .replace(/\s+/g, ' ')
         .replace(/^[\s,–-]+|[\s,–-]+$/g, '')
         .replace(/ (?:at|on|every|minden|jeden|um|am)$/i, ''),
-      text = rest ? rest + (time ? both : '') : line.trim();
+      text = rest
+        ? rest.replace(/\d+-kor/g, w => (line.includes(w) ? w : spoken.get(w) || w)) + (time ? both : '')
+        : line.trim();
     return { text, day, time, times: [time], rep, days, rel, unsure: false };
   }
 

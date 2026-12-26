@@ -418,3 +418,8 @@ test('between two times is one stretch, not two times', () => {
   q('Handwerker morgen zwischen 8 und 10 uhr', { text: 'Handwerker (8–10)', time: '08:00' });
   q('választani 5 és 10 között', { text: 'választani 5 és 10 között', day: '', time: '' });
 });
+test('a line with its own time keeps its other numbers and words', () => {
+  q('holnap 8:00 5 és 10 között választani', { text: '5 és 10 között választani', time: '08:00' });
+  q('holnap délben 5-től 10-ig számolni', { text: '5-től 10-ig számolni', time: '12:00' });
+  q('hatkor keltem, holnap 18:00 edzés', { text: 'hatkor keltem, edzés', day: '2026-12-27', time: '18:00' });
+});
