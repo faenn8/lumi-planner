@@ -115,7 +115,7 @@ function render(force) {
   paint(s);
   const n = all('task').filter(t => !t.done && !t.day && !t.someday).length,
     c = k => (tab === k ? 'aria-current="page"' : '');
-  const nav = (k, t) => `<button data-a="go" data-id="${k}" ${c(k)}>${ico(k)}${t}</button>`;
+  const nav = (k, t) => `<button data-a="go" data-id="${k}" ${c(k)} title="${esc(t)}">${ico(k)}${t}</button>`;
   $('side').innerHTML =
     `<b>${esc(s.title || 'Lumi')}</b><button data-a="newsGo" class="go news" ${newsPill() ? '' : 'hidden'}>${esc(newsPill())}</button>${nav('today', tr('Today'))}${nav('week', tr('This week'))}${nav('calendar', tr('Calendar'))}${nav('thoughts', tr('Thoughts') + (n ? ` (${n})` : ''))}<span class="h row sb">${tr('My folders')}<button data-a="foldsGo" aria-label="${tr('Change how folders look')}" title="${tr('Change how folders look')}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19z"/></svg></button></span>${FOLD.filter(
       f => !s.off.includes(f[0]),

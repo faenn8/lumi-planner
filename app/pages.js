@@ -368,7 +368,7 @@ const V = {
         tr('One thing a day is plenty.'),
         btn('wk', -7, tr('Earlier')) + btn('dayW', today(), tr('This week')) + btn('wk', 7, tr('Later')),
       ) +
-      `<div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(250px,1fr))">${[0, 1, 2, 3, 4, 5, 6]
+      `<div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr))">${[0, 1, 2, 3, 4, 5, 6]
         .map(i => {
           const d = add(M, i),
             a =
@@ -539,7 +539,7 @@ const V = {
               'pinkc',
             )
         : t === 'g'
-          ? `<div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">${
+          ? `<div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr))">${
               g
                 .map(x => {
                   const s = x.steps || [],
@@ -582,7 +582,7 @@ const V = {
         btn('new', 'book', tr('Add a book'), 'go'),
       ) +
       (r.length
-        ? `<div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(250px,1fr))">${r.map(x => card(btn('edit', x.id, x.text, 'nm'), `<p>${esc(x.author)}</p>${+x.pages ? bar(x.at || 0, x.pages) + `<p class="sm">${tr('Page {0} of {1}', +x.at || 0, +x.pages)}</p>` : ''}<div class="row">${btn('pg', x.id + '|10', tr('10 more pages'))}${btn('bdone', x.id, tr('Finished'))}</div>`)).join('')}</div>`
+        ? `<div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr))">${r.map(x => card(btn('edit', x.id, x.text, 'nm'), `<p>${esc(x.author)}</p>${+x.pages ? bar(x.at || 0, x.pages) + `<p class="sm">${tr('Page {0} of {1}', +x.at || 0, +x.pages)}</p>` : ''}<div class="row">${btn('pg', x.id + '|10', tr('10 more pages'))}${btn('bdone', x.id, tr('Finished'))}</div>`)).join('')}</div>`
         : '') +
       card(tr('Up next'), sh(b.filter(x => x.status === 'next'))) +
       card(tr('Finished'), sh(fin))
@@ -604,7 +604,7 @@ const V = {
             tr('This week'),
             `<ul>${H.map(
               h =>
-                `<li style="flex-wrap:wrap"><span style="flex:1 1 100%">${esc(h.text)}</span>${[0, 1, 2, 3, 4, 5, 6]
+                `<li style="flex-wrap:wrap"><span style="flex:1 1 100%;overflow-wrap:anywhere">${esc(h.text)}</span>${[0, 1, 2, 3, 4, 5, 6]
                   .map(i => {
                     const d = add(M, i);
                     return `<label class="sm" style="flex:none;display:grid;justify-items:center;gap:2px">${wd1(i)}<input type="checkbox" data-a="hab" data-id="${h.id}|${d}" ${dd(d).h.includes(h.id) ? 'checked' : ''} aria-label="${esc(h.text + ', ' + long(d))}"></label>`;
@@ -636,7 +636,7 @@ const V = {
         btn('new', 'routine', tr('Add a routine'), 'go'),
       ) +
       (R.length
-        ? `<div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">${R.map(r => {
+        ? `<div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr))">${R.map(r => {
             const d = rdone(r, today()),
               ks = skeys(r);
             return card(
@@ -800,7 +800,7 @@ const V = {
         ['j', tr('Journal')],
       ]) +
       (a.length
-        ? `<div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">${a.map(x => card(btn('edit', x.id, x.text, 'nm'), `${x.day ? `<span class="pill" style="justify-self:start">${t === 'p' ? tr('Birthday') + ' ' : ''}${esc(short(x.day))}</span>` : ''}${x.note ? `<p style="white-space:pre-wrap">${esc(x.note)}</p>` : ''}`)).join('')}</div>`
+        ? `<div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))">${a.map(x => card(btn('edit', x.id, x.text, 'nm'), `${x.day ? `<span class="pill" style="justify-self:start">${t === 'p' ? tr('Birthday') + ' ' : ''}${esc(short(x.day))}</span>` : ''}${x.note ? `<p style="white-space:pre-wrap">${esc(x.note)}</p>` : ''}`)).join('')}</div>`
         : card(
             {
               p: tr('People you never want to forget'),

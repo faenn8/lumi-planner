@@ -176,11 +176,30 @@ try {
       }
       return L;
     });
-  for (const p of ['today', 'week', 'calendar', 'habits', 'routines', 'money', 'personal']) {
-    await go(p);
-    if (p === 'personal') await page.click('[data-a=sub][data-id=j]');
-    eq([p, await spills()], [p, []]);
+  const zoom = async z => {
+    await page.evaluate(z => A.zoom(z), z);
+    await settled(async () => eq(await page.evaluate(() => Math.round((outerWidth / innerWidth) * 10) / 10), z));
+  };
+  for (const z of [1, 1.3, 2]) {
+    await zoom(z);
+    for (const p of [
+      'today',
+      'week',
+      'calendar',
+      'habits',
+      'routines',
+      'money',
+      'personal',
+      'vision',
+      'health',
+      'setup',
+    ]) {
+      await go(p);
+      if (p === 'personal') await page.click('[data-a=sub][data-id=j]');
+      eq([z, p, await spills()], [z, p, []]);
+    }
   }
+  await zoom(1);
   // a sum stays on one line, however long
   await page.evaluate(() => A.new('money'));
   await page.fill('#f_text', 'Flat');
