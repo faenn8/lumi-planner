@@ -436,7 +436,7 @@ const A = {
       u = p.filter(t => !t.someday),
       l = u.length ? u : p,
       t = l[Math.floor(Math.random() * l.length)];
-    if (t) put([patch(t.id, { day: cur, someday: false })], tr('Picked. Decision made.'));
+    if (t) put([patch(t.id, { day: cur < today() ? today() : cur, someday: false })], tr('Picked. Decision made.'));
   },
   toDay(x) {
     const [id, d] = x.split('|');

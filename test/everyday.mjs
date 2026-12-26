@@ -165,6 +165,21 @@ try {
   await page.clock.runFor(61000);
   eq(await rang(), []);
 
+  // "Pick one for me" while looking at a day that is over: it goes on today, not on a day it would be late for
+  const picked = async n => {
+    await page.evaluate(n => {
+      put(all('task').map(t => [t.id, null]));
+      put([['task-p', { k: 'task', text: 'pick me', day: '', min: 15, star: 0, steps: [], done: false, at0: 1 }]]);
+      A.dayTo(add(today(), n));
+    }, n);
+    await page.click('#view [data-a=pick]');
+    return page.evaluate(() => diff(today(), S.get('task-p').day));
+  };
+  eq(await picked(2), 2); // planning ahead stays possible
+  eq(await picked(0), 0);
+  eq(await picked(-3), 0);
+  await go('today');
+
   // every text can be read, in dark and light looks, on every page
   await page.evaluate(() => {
     const d = today();
