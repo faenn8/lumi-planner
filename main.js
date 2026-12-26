@@ -17,7 +17,8 @@ const {
 const path = require('node:path'),
   fs = require('node:fs'),
   { pathToFileURL } = require('node:url'),
-  { randomUUID } = require('node:crypto');
+  { randomUUID } = require('node:crypto'),
+  { spawn } = require('node:child_process');
 
 if (process.env.LUMI_DATA) app.setPath('userData', process.env.LUMI_DATA); // used by the tests
 const DIR = app.getPath('userData'),
@@ -30,6 +31,7 @@ const APP = path.join(__dirname, 'app'),
   HOTKEY = 'Control+Shift+Space';
 const OLD = process.env.LUMI_DATA ? process.env.LUMI_OLD : path.join(app.getPath('appData'), 'Pinknight'); // the app's first name
 const { create: createPhone, newTopic } = require('./phone'),
+  { create: createUpdater } = require('./update'),
   { pack, unpack } = require('./zip'),
   lang = require('./app/lang.js'),
   { tr } = lang,
@@ -78,6 +80,7 @@ let prefs = {
   lang: '',
   paint: null,
   zoom: 1,
+  news: true,
 };
 try {
   prefs = { ...prefs, ...readJson(PREFS) };
@@ -182,6 +185,32 @@ const phone = createPhone({
     }
   },
 });
+
+/* ---------- new versions: it only looks and tells; downloading and installing wait for a button ---------- */
+const hub = process.env.LUMI_DATA ? process.env.LUMI_GITHUB : ''; // '' is the real one; a test without one never looks
+const updater = createUpdater({
+  latest: (hub || 'https://api.github.com') + '/repos/faenn8/lumi-planner/releases/latest',
+  files: (hub || 'https://github.com') + '/faenn8/lumi-planner/releases/download',
+  current: app.getVersion(),
+  dir: path.join(process.env.LUMI_DATA || app.getPath('temp'), 'lumi-update'),
+  fetch: (...a) => net.fetch(...a),
+  tell: s => win?.webContents.send('update', s),
+});
+let nextLook;
+async function lookForNews() {
+  const good = hub === undefined || !prefs.news || (await updater.look(true));
+  clearTimeout(nextLook);
+  nextLook = setTimeout(lookForNews, good ? 432e5 : 18e5); // twice a day; without an answer again in half an hour
+}
+// Silent, so the language is not asked again; the installer waits for Lumi to close and opens the new one after.
+const install = f =>
+  new Promise((ok, no) => {
+    const p = spawn(f, ['/S', '--updated', '--force-run'], { detached: true, stdio: 'ignore' });
+    p.once('error', no).once('spawn', () => {
+      p.unref();
+      ok();
+    });
+  });
 
 /* ---------- window ---------- */
 function show() {
@@ -351,7 +380,9 @@ function applyPrefs() {
       },
     ]),
   );
-  if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: prefs.autostart, args: ['--hidden'] });
+  // never from a test: it would switch off the real one
+  if (app.isPackaged && !process.env.LUMI_DATA)
+    app.setLoginItemSettings({ openAtLogin: prefs.autostart, args: ['--hidden'] });
 }
 
 /* ---------- what the page may ask for ---------- */
@@ -412,7 +443,7 @@ handle('thoughtSaved', (id, good) => {
 handle('closeCapture', putAway);
 handle('prefs', p => {
   if (plain(p)) {
-    for (const k of ['tray', 'autostart', 'phone', 'phoneHide']) if (typeof p[k] === 'boolean') prefs[k] = p[k];
+    for (const k of ['tray', 'autostart', 'phone', 'phoneHide', 'news']) if (typeof p[k] === 'boolean') prefs[k] = p[k];
     if (lang.NAMES.some(n => n[0] === p.lang)) {
       prefs.lang = p.lang;
       lang.set(p.lang);
@@ -425,6 +456,7 @@ handle('prefs', p => {
     if (prefs.phone && (!prefs.phoneTopic || p.phoneNew === true)) prefs.phoneTopic = newTopic();
     writeJson(PREFS, prefs);
     applyPrefs();
+    if (p.news === true) lookForNews();
   }
   return {
     lang: lang.now(),
@@ -435,8 +467,26 @@ handle('prefs', p => {
     autostart: prefs.autostart,
     zoom: prefs.zoom,
     hotkey: hotkeyOk,
+    news: prefs.news,
     version: app.getVersion(),
+    updated: process.argv.includes('--updated'), // the installer has just started this version
   };
+});
+handle('update', async what => {
+  if (what === 'look') await updater.look();
+  if (what === 'load') await updater.load();
+  if (what === 'stop') updater.stop();
+  if (what === 'install')
+    try {
+      const f = await updater.file();
+      if (f) {
+        await install(f);
+        app.quit();
+      }
+    } catch {
+      return { ...updater.state(), trouble: 'start' };
+    }
+  return updater.state();
 });
 handle('phoneSync', list => {
   if (!prefs.phoneTopic) return '';
@@ -532,4 +582,5 @@ app.whenReady().then(() => {
   applyPrefs();
   if (process.env.LUMI_DATA) process.on('lumi-test-capture', capture); // lets the tests press the shortcut
   hotkeyOk = globalShortcut.register(HOTKEY, capture);
+  lookForNews();
 });

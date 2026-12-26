@@ -313,6 +313,7 @@ const S = new Map(),
 let ready = false,
   undo = null,
   pref = {},
+  news = {}, // what is known about a newer version
   saving = false,
   again = false,
   failed = false;

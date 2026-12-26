@@ -34,7 +34,7 @@ input[type=checkbox]:checked::after{content:"";width:6px;height:11px;border:soli
 aside{background:var(--side);color:#fff;height:calc(100dvh - 36px);position:sticky;top:36px;overflow:auto;padding:12px 14px 22px;display:flex;flex-direction:column;gap:2px}
 aside b{font:600 23px/1.1 var(--serif);padding:0 10px 14px}
 aside button{background:none;color:#fff;border-radius:12px;font-weight:600;text-align:left;display:flex;gap:10px;align-items:center;padding:4px 10px;min-height:40px}
-aside button[aria-current]{background:#ffffff2e}aside span.h{font-size:13px;padding:12px 10px 4px;color:var(--pale)}
+aside .news{justify-content:center;text-align:center;margin:0 0 10px;padding:6px 10px}aside button[aria-current]{background:#ffffff2e}aside span.h{font-size:13px;padding:12px 10px 4px;color:var(--pale)}
 svg.i{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .fold{display:block;position:relative;width:20px;height:15px;border-radius:3px;flex:none}
 .fold::before{content:"";position:absolute;left:0;top:-3px;width:45%;height:5px;border-radius:3px 3px 0 0;background:inherit}

@@ -161,6 +161,30 @@ const A = {
     pref = await api.prefs({ autostart: !pref.autostart });
     render(true);
   },
+  async pnews() {
+    pref = await api.prefs({ news: !pref.news });
+    render(true);
+  },
+  newsGo() {
+    go('setup');
+    $('upd').scrollIntoView({ block: 'center' });
+  },
+  async newsLook() {
+    const b = document.querySelector('[data-a=newsLook]');
+    b.disabled = true;
+    b.textContent = tr('Checking…');
+    showNews(await api.update('look'));
+  },
+  async newsLoad() {
+    showNews(await api.update('load'));
+  },
+  newsStop() {
+    api.update('stop');
+  },
+  async newsRun() {
+    document.querySelector('[data-a=newsRun]').disabled = true; // checking the file takes a moment
+    showNews(await api.update('install'));
+  },
   async phone() {
     pref = await api.prefs({ phone: !pref.phone });
     render(true);

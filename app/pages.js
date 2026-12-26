@@ -29,6 +29,33 @@ const card = (h, body, b = '', c = '') =>
   `<section class="card ${c}"><div class="row sb"><h2>${h}</h2><div class="row">${b}</div></div>${body}</section>`;
 const bar = (a, b) =>
   `<div class="bar"><i style="width:${b > 0 ? Math.min(100, Math.max(0, (a / b) * 100)) : 0}%"></i></div>`;
+// What there is to know about a new version. Its buttons are the only way to download or install one.
+const newsPill = () =>
+  !pref.news || !news.version
+    ? ''
+    : news.step === 'ready'
+      ? tr('Ready to install: {0}', news.version)
+      : tr('New version: {0}', news.version);
+const newsBox = () => {
+  const { version: v, mb, step, done, trouble, fresh } = news,
+    why = {
+      look: tr('GitHub could not be reached. Check your internet connection and try again.'),
+      load: tr('The download broke off. Try again.'),
+      damaged: tr('The file arrived damaged, so it was deleted. Try again.'),
+      start: tr('The installer did not start. Nothing has changed, try again.'),
+    }[trouble];
+  return `<p>${tr('Installed version: {0}.', esc(pref.version))}${fresh ? ' ' + tr('This is the newest one.') : ''}</p>
+    ${v ? `<p><b>${tr('New version: {0}', esc(v))}</b></p>` : ''}
+    ${step === 'ready' ? `<p>${tr('Downloaded. To install it, Lumi closes and opens again by itself in about half a minute. Nothing gets lost.')}</p>` : ''}
+    ${why ? `<p>${why}</p>` : ''}
+    <div class="row">${
+      step === 'load'
+        ? `<div class="grow" role="progressbar" aria-label="${tr('Downloading')}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${done}">${bar(done, 100)}</div><span class="num">${done}%</span>${btn('newsStop', '', tr('Cancel'))}`
+        : step === 'ready'
+          ? btn('newsRun', '', tr('Install now'), 'go')
+          : `${v ? btn('newsLoad', '', tr('Download ({0} MB)', mb), 'go') : ''}${btn('newsLook', '', tr('Check for updates'))}`
+    }</div>`;
+};
 const billLi = b =>
   `<li>${btn('edit', b.id, b.text, 'nm')}<span class="sm">${cash(b.amount)}</span><span class="pill ${b.day <= add(today(), 7) ? 'y' : ''}">${esc(near(b.day))}</span>${btn('paid', b.id, tr('Paid'))}</li>`;
 const evLi = (e, when) =>
@@ -863,7 +890,8 @@ const V = {
     `<ul>${c('phone', pref.phone, tr('Send reminders to my phone too'), tr('Uses ntfy, a free app. They arrive even when this computer is off, up to three days ahead.'))}${pref.phone ? c('phoneHide', pref.phoneHide, tr('Keep the details private'), tr('Your phone only says that something is coming up, not what.')) : ''}</ul>
     ${pref.phone ? `<ol class="steps"><li>${tr('Install <b>ntfy</b> from the App Store and allow notifications.')}</li><li>${tr('Tap <b>+</b> and type this code as the topic:')}<div class="row"><code id="topic">${esc(pref.phoneTopic)}</code>${btn('phoneCopy', '', tr('Copy'))}${btn('phoneNew', '', tr('New code'), 'txt')}</div></li><li>${btn('phoneTest', '', tr('Send a test to my phone'), 'go')}</li></ol><p class="sm dim">${tr('Treat the code like a password: anyone who has it can read these reminders. They pass through the ntfy.sh server.')}</p>${phoneErr ? `<p class="sm" role="status">${tr('Not every reminder reached ntfy. Lumi keeps trying.')}</p>` : ''}` : ''}`,
   )}
-  ${card(tr('Your data'), `<p>${tr(pref.phone ? 'Everything stays in one file on this computer, except the reminders sent to your phone.' : 'Everything stays in one file on this computer.')} ${tr('A copy is made each day you open the app, and the last 14 are kept. “Save a backup” makes one file with your photos in it, too.')}</p><div class="row">${btn('expo', '', tr('Save a backup'))}${btn('impo', '', tr('Open a backup'))}${btn('fold_', '', tr('Open data folder'))}</div><p class="sm dim">Lumi ${esc(pref.version || '')}</p>`)}</div>
+  ${card(tr('Your data'), `<p>${tr(pref.phone ? 'Everything stays in one file on this computer, except the reminders sent to your phone.' : 'Everything stays in one file on this computer.')} ${tr('A copy is made each day you open the app, and the last 14 are kept. “Save a backup” makes one file with your photos in it, too.')}</p><div class="row">${btn('expo', '', tr('Save a backup'))}${btn('impo', '', tr('Open a backup'))}${btn('fold_', '', tr('Open data folder'))}</div>`)}
+  ${card(tr('Updates'), `<div id="upd" class="g" aria-live="polite">${newsBox()}</div><ul>${c('pnews', pref.news, tr('Tell me when there is a new version'), tr('Looks at GitHub twice a day. Nothing from your planner is sent, and nothing is downloaded until you press the button.'))}</ul>`)}</div>
   ${card(
     tr('Folders'),
     `<p>${tr('Click a folder’s picture to change its name, pattern, colours, emoji or photo. Untick folders you don’t need; nothing inside is deleted.')}</p><div class="row" role="group" aria-label="${tr('Shape')}"><span class="sm">${tr('Shape:')}</span>${[

@@ -20,6 +20,8 @@ contextBridge.exposeInMainWorld('planner', {
   phoneSync: call('phoneSync'),
   phoneTest: call('phoneTest'),
   copy: call('copy'),
+  update: call('update'),
+  onUpdate: f => ipcRenderer.on('update', (e, s) => f(s)),
   thought: call('thought'),
   thoughtSaved: call('thoughtSaved'),
   closeCapture: call('closeCapture'),

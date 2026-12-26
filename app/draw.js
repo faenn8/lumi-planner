@@ -117,7 +117,7 @@ function render(force) {
     c = k => (tab === k ? 'aria-current="page"' : '');
   const nav = (k, t) => `<button data-a="go" data-id="${k}" ${c(k)}>${ico(k)}${t}</button>`;
   $('side').innerHTML =
-    `<b>${esc(s.title || 'Lumi')}</b>${nav('today', tr('Today'))}${nav('week', tr('This week'))}${nav('calendar', tr('Calendar'))}${nav('thoughts', tr('Thoughts') + (n ? ` (${n})` : ''))}<span class="h row sb">${tr('My folders')}<button data-a="foldsGo" aria-label="${tr('Change how folders look')}" title="${tr('Change how folders look')}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19z"/></svg></button></span>${FOLD.filter(
+    `<b>${esc(s.title || 'Lumi')}</b><button data-a="newsGo" class="go news" ${newsPill() ? '' : 'hidden'}>${esc(newsPill())}</button>${nav('today', tr('Today'))}${nav('week', tr('This week'))}${nav('calendar', tr('Calendar'))}${nav('thoughts', tr('Thoughts') + (n ? ` (${n})` : ''))}<span class="h row sb">${tr('My folders')}<button data-a="foldsGo" aria-label="${tr('Change how folders look')}" title="${tr('Change how folders look')}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19z"/></svg></button></span>${FOLD.filter(
       f => !s.off.includes(f[0]),
     )
       .map(
@@ -152,4 +152,26 @@ function render(force) {
       if (key === '#' + i) $(i).setSelectionRange(at, at);
     }
   if (key) document.querySelector(key)?.focus({ preventScroll: true });
+}
+// Only what changed is drawn again, so a download does not get in the way of typing.
+function showNews(n) {
+  const was = news.step,
+    pill = document.querySelector('#side .news'),
+    box = $('upd');
+  news = n;
+  if (pill) {
+    pill.hidden = !newsPill();
+    if (pill.textContent !== newsPill()) pill.textContent = newsPill();
+  }
+  if (!box) return;
+  if (was === 'load' && n.step === 'load') {
+    const b = box.querySelector('[role=progressbar]');
+    b.setAttribute('aria-valuenow', n.done);
+    b.querySelector('i').style.width = n.done + '%';
+    box.querySelector('.num').textContent = n.done + '%';
+    return;
+  }
+  const had = box.contains(document.activeElement);
+  box.innerHTML = newsBox();
+  if (had) box.querySelector('button').focus({ preventScroll: true });
 }

@@ -1,4 +1,4 @@
-// Opens the real app on an empty, temporary data folder. Shared by the two walks through the screen.
+// Opens the real app on an empty, temporary data folder. Shared by the walks through the screen.
 import { _electron } from 'playwright-core';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -27,12 +27,18 @@ setTimeout(() => {
   process.exit(1);
 }, +process.env.LIMIT || 240000).unref(); // never hangs without a word
 const SLOW = 20000; // a busy computer may need this long; a quick one never waits for it
-export const open = async () => {
+export const open = async (env = {}, args = []) => {
   opened++;
   const a = await _electron.launch({
-      ...(process.env.EXE ? { executablePath: process.env.EXE, args: [] } : { args: [root] }),
+      ...(process.env.EXE ? { executablePath: process.env.EXE, args } : { args: [root, ...args] }),
       timeout: 60000,
-      env: { ...process.env, LUMI_DATA: data, LUMI_OLD: old, LUMI_NTFY: `http://127.0.0.1:${ntfy.address().port}` },
+      env: {
+        ...process.env,
+        LUMI_DATA: data,
+        LUMI_OLD: old,
+        LUMI_NTFY: `http://127.0.0.1:${ntfy.address().port}`,
+        ...env,
+      },
     }),
     p = await a.firstWindow();
   p.setDefaultTimeout(SLOW);

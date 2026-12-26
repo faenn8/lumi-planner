@@ -9,6 +9,8 @@
     const c = checker.check(r.data);
     for (const [k, d] of Object.entries(c.data)) S.set(k, d);
     pref = await api.prefs();
+    api.onUpdate(showNews);
+    news = await api.update();
     speak();
     ready = true;
     $('main').inert = false;
@@ -27,6 +29,7 @@
   } // it ran out while the app was closed
   $('capText').value = DR.capText;
   render(true);
+  if (pref.updated) toast(tr('Updated. You now have version {0}.', pref.version));
   remind();
   phoneSync();
   const f = ls.get('lumi-form');
