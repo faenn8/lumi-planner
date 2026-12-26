@@ -315,6 +315,13 @@
       ).test(s)
     )
       return fail();
+    // "5 vagy 6-kor", "5-6-kor": one of the two, and nobody said which
+    const EITHER = '(?<![\\p{L}\\d.,:/–-])\\d{1,2}(?::[0-5]\\d)?';
+    if (
+      new RegExp(EITHER + '(?:[–-]| vagy )\\d{1,2}(?::[0-5]\\d)?(?:-?kor| ?órakor)' + Z, 'iu').test(s) ||
+      new RegExp(EITHER + ' (?:or|oder) \\d{1,2}(?::[0-5]\\d)?(?: ?[ap]m| uhr)' + Z, 'iu').test(s)
+    )
+      return fail();
     // "8 és 10 között": the same as from 8 to 10
     const DAYS = 'holnapután|holnap|ma|today|tomorrow|tonight|heute|morgen|übermorgen',
       CLOCK = '(\\d{1,2}(?::[0-5]\\d)?)';

@@ -200,6 +200,11 @@ test('half of a longer wait is not the whole wait', () => {
   p('2 óra és 10 perc múlva tea', { text: 'tea', rel: true });
   p('Anna és Peti 10 perc múlva', { text: 'Anna és Peti', rel: true });
 });
+test('one time or another is not guessed', () => {
+  for (const l of ['fogorvos holnap 5 vagy 6-kor', 'holnap 5-6-kor fogorvos', 'dentist tomorrow 5 or 6pm'])
+    p(l, { text: l, day: '', time: '', rep: '', unsure: true });
+  p('2 vagy 3 embert hívni holnap 6-kor', { text: '2 vagy 3 embert hívni', time: '06:00' });
+});
 test('"every" only counts right before the day', () => {
   p('minden számlát pénteken befizetni', { text: 'minden számlát befizetni', day: base, rep: '' });
   p('pay every bill on friday', { rep: '', day: base });
