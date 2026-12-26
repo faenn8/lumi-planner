@@ -6,6 +6,8 @@ let busy = false,
   closing;
 const how = () => (m.textContent = tr('Enter saves it to Thoughts. Esc closes.'));
 planner.onCapture((look, l) => {
+  clearTimeout(closing); // opened again right after saving: that closing was for the last time
+  closing = 0;
   lang.set(l);
   document.documentElement.lang = lang.now();
   themes.apply(document.documentElement, look);

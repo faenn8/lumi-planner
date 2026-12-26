@@ -209,6 +209,22 @@ try {
   await settled(() => eq(kinds('task').filter(t => t.text === 'only one of me').length, 1));
   eq(await held_('only one of me'), 1);
 
+  // saved, closed and opened again within a moment: the closing left over from the first one leaves the new one alone
+  const says = t => settled(async () => ok((await cap.textContent('#m')).startsWith(t)));
+  await cap.waitForTimeout(800);
+  await app.evaluate(() => process.emit('lumi-test-capture'));
+  await says('Enter');
+  await cap.fill('#t', 'quick one');
+  await cap.press('#t', 'Enter');
+  await says('Saved');
+  const before = await closed();
+  await cap.press('#t', 'Escape');
+  await settled(async () => eq((await closed()) - before, 1));
+  await app.evaluate(() => process.emit('lumi-test-capture'));
+  await says('Enter');
+  await cap.waitForTimeout(1000);
+  eq((await closed()) - before, 1);
+
   // asleep when it was time to get ready: said once on waking, while there is still time for it
   const wake = async (...t) => {
     await page.clock.pauseAt(new Date(2027, 2, ...t));
