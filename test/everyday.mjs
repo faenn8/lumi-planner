@@ -180,6 +180,35 @@ try {
   eq(await picked(-3), 0);
   await go('today');
 
+  // a thought the disk refused: the small window keeps it, the planner does not, and trying again saves one copy
+  await app.evaluate(({ ipcMain }) => {
+    const L = ipcMain._invokeHandlers;
+    globalThis.realSave = L.get('save');
+    L.set('save', () => {
+      throw new Error('disk full');
+    });
+  });
+  await app.evaluate(() => process.emit('lumi-test-capture'));
+  await cap.waitForFunction(() => document.getElementById('m').textContent.startsWith('Enter'));
+  const held_ = t => page.evaluate(t => all('task').filter(x => x.text.includes(t)).length, t);
+  for (const t of ['only one of me', 'soup in 3 minutes']) {
+    await cap.fill('#t', t);
+    await cap.evaluate(() => (document.getElementById('m').textContent = ''));
+    await cap.press('#t', 'Enter');
+    await cap.waitForFunction(() => document.getElementById('m').textContent.startsWith('That didn’t save'));
+    eq(await cap.inputValue('#t'), t);
+  }
+  eq(
+    [await held_('only one of me'), await page.evaluate(() => all('event').filter(x => x.text === 'soup').length)],
+    [0, 0],
+  );
+  ok(await page.isHidden('#toast')); // it said "Saved to Thoughts"
+  await app.evaluate(({ ipcMain }) => ipcMain._invokeHandlers.set('save', globalThis.realSave));
+  await cap.fill('#t', 'only one of me');
+  await cap.press('#t', 'Enter');
+  await settled(() => eq(kinds('task').filter(t => t.text === 'only one of me').length, 1));
+  eq(await held_('only one of me'), 1);
+
   // every text can be read, in dark and light looks, on every page
   await page.evaluate(() => {
     const d = today();
