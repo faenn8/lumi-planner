@@ -14,6 +14,7 @@
     "features": "node test/features.mjs",
     "updates": "node test/update.mjs",
     "screens": "node test/screens.mjs",
+    "everyday": "node test/everyday.mjs",
     "format": "prettier --write .",
     "dist": "electron-builder --win --publish never"
   },

@@ -24,7 +24,8 @@ function drawT(b) {
     e = pt(95, m);
   $('wedge').setAttribute('d', s ? `M150 150L150 55A95 95 0 ${m > 30 ? 1 : 0} 1 ${e[0]} ${e[1]}Z` : '');
   $('left').textContent = s ? Math.floor(s / 60) + ':' + pad(s % 60) : tr('Time’s up');
-  if (b)
+  if (b) {
+    const m = $('tbtns').contains(document.activeElement) && marked(document.activeElement);
     $('tbtns').innerHTML =
       `<span class="sm">${tr('Timer:')}</span>` +
       btn('tgo', '', timer.run ? tr('Pause') : s ? tr('Start') : tr('5 more')) +
@@ -33,6 +34,8 @@ function drawT(b) {
         : [5, 15, 25, 45]
             .map(x => btn('tset', x, x, '', `aria-label="${tr('{0} minutes', x)}" aria-pressed="${s === x * 60}"`))
             .join(''));
+    if (m) refocus(m);
+  }
 }
 function beepInit() {
   try {
@@ -73,11 +76,28 @@ document.addEventListener('pointermove', e => {
   if (drag && $('dial')) turn(e);
 });
 for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, () => (drag = false));
+// Asleep or switched off when something began: one message says what it was. The rest of the page waits without a word.
+function caughtUp(was, now) {
+  const d = today(),
+    ticked = dd(d).ev,
+    L = on(d).filter(e => {
+      if (!e.time || ticked.includes(e.id) || rung.has([e.id, d, e.time, 'soon'].join('|'))) return false;
+      const at = new Date(now);
+      at.setHours(...e.time.split(':'), 0, 0);
+      return at > was && at <= now;
+    });
+  if (L.length) api.notify(tr('Meanwhile, this was on'), L.map(e => `${e.text} (${e.time})`).join(', '));
+}
 const rung = new Set(ls.get('lumi-rung') || []);
+let last = ls.get('lumi-last') || 0; // when the reminders were looked at, also before the computer was switched off
 function remind() {
-  if (!ready || !set_().ring) return;
+  if (!ready) return;
   const now = new Date(),
-    L = reminders(dates(), now, tr).filter(r => !dd(r.key.split('|')[1]).ev.includes(r.key.split('|')[0]));
+    was = last;
+  ls.set('lumi-last', (last = +now));
+  if (!set_().ring) return;
+  if (was && now - was > 3e5) caughtUp(was, now);
+  const L = reminders(dates(), now, tr).filter(r => !dd(r.key.split('|')[1]).ev.includes(r.key.split('|')[0]));
   if (now.getHours() >= 9)
     for (const b of due().filter(b => b.day === today()))
       L.push({ key: b.id + '|' + b.day + '|bill', title: tr('{0} is due today', b.text), body: cash(b.amount) });

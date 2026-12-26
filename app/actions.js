@@ -619,6 +619,10 @@ document.addEventListener('click', e => {
   }
   A[a](id);
 });
+// a held Enter presses a button over and over, and the next line is already under it
+document.addEventListener('keydown', e => {
+  if (e.repeat && e.key === 'Enter' && ONCE.has(e.target.dataset?.a)) e.preventDefault();
+});
 document.addEventListener('submit', e => {
   if (e.target.id === 'cap') {
     e.preventDefault();

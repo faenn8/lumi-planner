@@ -432,8 +432,10 @@ const dd = d => ({
 });
 const cash = n => {
   const s = set_().sign,
-    v = (+n || 0).toLocaleString(loc(), { maximumFractionDigits: 2 });
-  return /^[$£€¥]$/.test(s) ? s + v : v + ' ' + s;
+    x = Math.round((+n || 0) * 100) / 100,
+    minus = x < 0 ? '-' : '',
+    v = Math.abs(x).toLocaleString(loc(), { minimumFractionDigits: Number.isInteger(x) ? 0 : 2 });
+  return minus + (lang.now() === 'en' && /^[$£€¥]$/.test(s) ? s + v : v + '\u00a0' + s); // 4990 Ft never breaks in two
 };
 const due = () =>
   all('bill')

@@ -1,7 +1,8 @@
 'use strict';
 // The form behind every entry, and the one for folders.
 /* ---------- one form for everything ---------- */
-let ed = null;
+let ed = null,
+  back = null; // what opened the form, to go back to it after
 function openEd(kind, id, pre = {}, typed = null, on_ = '') {
   const r = { ...(S.get(id) || pre), ...typed },
     [n, F] = K[kind];
@@ -37,7 +38,10 @@ function openEd(kind, id, pre = {}, typed = null, on_ = '') {
     return `<label class="f ${w}">${l}<input ${I} type="${T === 'num' ? 'number' : T}" ${T === 'num' ? 'min="0" step="any" inputmode="decimal"' : ''} ${req} value="${esc(v)}" maxlength="300"></label>`;
   }).join('');
   ed.start = JSON.stringify(typed ? null : vals());
-  if (!$('dlg').open) $('dlg').showModal();
+  if (!$('dlg').open) {
+    back = marked(document.activeElement);
+    $('dlg').showModal();
+  }
 }
 /* how one folder looks: changes show at once in the preview and are kept on Save */
 let fe = null;
@@ -45,7 +49,10 @@ function openFold(id) {
   const s = set_();
   fe = { id, p: +pat(id).slice(1), f: { name: '', icon: '', a: '#ee6a9f', b: '#ffffff', ...s.fold[id] } };
   drawFold();
-  if (!$('fdlg').open) $('fdlg').showModal();
+  if (!$('fdlg').open) {
+    back = marked(document.activeElement);
+    $('fdlg').showModal();
+  }
 }
 function drawFold() {
   const { id, p, f } = fe,
@@ -107,6 +114,8 @@ for (const i of ['dlg', 'fdlg'])
     $(i + 'H').textContent = '';
     $('fprev').innerHTML = '';
     if (i === 'fdlg') fe = null;
+    if (back && document.activeElement === document.body) refocus(back);
+    back = null;
   });
 document.addEventListener('contextmenu', e => {
   const b = e.target.closest('[data-a=go]');
@@ -156,8 +165,12 @@ $('dlg').addEventListener('submit', e => {
     return $('f_text').focus();
   }
   ed.kept = true;
-  if (ed.kind === 'bill') o.dom = old && old.day === o.day ? old.dom || +o.day.slice(8) : +o.day.slice(8);
+  if (ed.kind === 'bill') {
+    o.dom = old && old.day === o.day ? old.dom || +o.day.slice(8) : +o.day.slice(8);
+    if (old?.done && (o.rep || o.day !== old.day)) Object.assign(o, { done: false, doneDay: '' }); // it is due again
+  }
   if (ed.kind === 'event') {
+    if (ed.on && !o.rep && o.day === old.day) o.day = ed.on; // the one that was opened is the one that stays
     const W = ['w', 'b'].includes(o.rep) ? o.wd : [];
     if (W.length && !W.includes(weekday(o.day)))
       for (let i = 1; i < 7; i++)

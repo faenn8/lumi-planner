@@ -148,3 +148,4 @@ aside span.h button{min-height:28px;padding:4px 6px;color:inherit}aside span.h s
 /* a small window with big letters: the side bar keeps its pictures only, and everything goes under each other */
 @media(max-width:680px){.app{grid-template-columns:60px minmax(0,1fr)}aside{padding:12px 6px 22px;scrollbar-width:none}.bub,.many .bub:not(.c){width:88px;height:88px;padding:6px;font-size:13px}.bub.c{width:116px;height:116px;font-size:16px}aside b,.ft{display:none}aside button{font-size:0;justify-content:center;padding:4px}aside .fold>i{font-size:11px}aside span.h{font-size:0;padding:10px 0 4px;justify-content:center}aside .news::before{content:"↑";font-size:18px}
 .bento>.s3,.bento>*{grid-column:1/-1}.focus{grid-template-columns:minmax(0,1fr)}#dial{max-width:200px;justify-self:center}.big-d{font-size:64px}li{flex-wrap:wrap}li button.nm,li .grow{flex-basis:120px}}
+#view:focus{outline:none}

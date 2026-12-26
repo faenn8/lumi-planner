@@ -67,6 +67,20 @@ addEventListener('blur', () => {
 });
 
 /* ---------- render ---------- */
+// For the keyboard: a button is made new whenever the page is drawn, so the focus moves to the same one again,
+// or to the next one of its kind when it is gone.
+const alike = a => [...document.querySelectorAll('[data-a]')].filter(x => x.dataset.a === a && !x.closest('dialog'));
+const marked = e =>
+  e?.dataset?.a && document.body.contains(e) && !e.closest('dialog')
+    ? { a: e.dataset.a, id: e.dataset.id || '', at: alike(e.dataset.a).indexOf(e) }
+    : null;
+function refocus(m) {
+  const L = alike(m.a);
+  (L.find(x => (x.dataset.id || '') === m.id) || L[Math.min(m.at, L.length - 1)] || $('view')).focus({
+    preventScroll: true,
+  });
+  if (document.activeElement === document.body) $('view').focus({ preventScroll: true });
+}
 let painted = '';
 function paint(s) {
   const l = { look: s.look, mbg: s.mbg, mhot: s.mhot },
@@ -104,12 +118,8 @@ function render(force) {
   }
   stale = false;
   const e = document.activeElement,
-    key =
-      e?.dataset?.a && document.body.contains(e) && !e.closest('dialog')
-        ? `[data-a="${e.dataset.a}"][data-id="${CSS.escape(e.dataset.id || '')}"]`
-        : e?.id && $('view').contains(e)
-          ? '#' + e.id
-          : null,
+    button = marked(e),
+    key = !button && e?.id && $('view').contains(e) ? '#' + e.id : null,
     at = key && e.id in DR ? e.selectionStart : 0;
   const s = set_();
   paint(s);
@@ -151,7 +161,8 @@ function render(force) {
       $(i).value = DR[i];
       if (key === '#' + i) $(i).setSelectionRange(at, at);
     }
-  if (key) document.querySelector(key)?.focus({ preventScroll: true });
+  if (button) refocus(button);
+  else if (key) document.querySelector(key)?.focus({ preventScroll: true });
 }
 // Only what changed is drawn again, so a download does not get in the way of typing.
 function showNews(n) {
