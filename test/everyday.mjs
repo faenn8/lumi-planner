@@ -228,6 +228,22 @@ try {
   await page.clock.runFor(180000);
   eq(await rang(), []);
 
+  // asleep through last evening: the one message names it and says it was yesterday. Older days are left alone.
+  const meanwhile = async (...t) => {
+    await page.clock.pauseAt(new Date(2027, 2, ...t));
+    await page.clock.runFor(61000);
+    const L = (await rang()).filter(x => /^Meanwhile/.test(x[0]));
+    ok(L.length < 2);
+    return L[0]?.[1];
+  };
+  await page.evaluate(() =>
+    put([
+      ['event-m', { k: 'event', text: 'Meds', day: today(), time: '20:00', prep: 0, rep: '', at0: 1, done: false }],
+    ]),
+  );
+  eq(await meanwhile(13, 6, 51), 'Doctor (yesterday, 14:00), Meds (yesterday, 20:00)'); // the ticked one stays out
+  eq(await meanwhile(18, 8, 30), 'Pills (yesterday, 08:00), Pills (08:00)');
+
   // every text can be read, in dark and light looks, on every page
   await page.evaluate(() => {
     const d = today();

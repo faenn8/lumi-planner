@@ -76,17 +76,19 @@ document.addEventListener('pointermove', e => {
   if (drag && $('dial')) turn(e);
 });
 for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, () => (drag = false));
-// Asleep or switched off when something began: one message says what it was. The rest of the page waits without a word.
+// Asleep or switched off when something began: one message says what it was, back to yesterday. The rest of the page waits without a word.
 function caughtUp(was, now) {
-  const d = today(),
-    ticked = dd(d).ev,
-    L = on(d).filter(e => {
+  const L = [add(today(), -1), today()].flatMap(d => {
+    const ticked = dd(d).ev;
+    return on(d).filter(e => {
       if (!e.time || ticked.includes(e.id) || rung.has([e.id, d, e.time, 'soon'].join('|'))) return false;
-      const at = new Date(now);
-      at.setHours(...e.time.split(':'), 0, 0);
+      const at = dt(d);
+      at.setHours(...e.time.split(':'));
       return at > was && at <= now;
     });
-  if (L.length) api.notify(tr('Meanwhile, this was on'), L.map(e => `${e.text} (${e.time})`).join(', '));
+  });
+  const time = e => (e.on === today() ? '' : near(e.on).toLowerCase() + ', ') + e.time;
+  if (L.length) api.notify(tr('Meanwhile, this was on'), L.map(e => `${e.text} (${time(e)})`).join(', '));
 }
 // It was time to get ready during the sleep, and the thing itself is still ahead: that is worth saying late.
 // In the last ten minutes the usual reminder does it.
