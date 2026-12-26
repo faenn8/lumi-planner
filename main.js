@@ -33,7 +33,7 @@ const OLD = process.env.LUMI_DATA ? process.env.LUMI_OLD : path.join(app.getPath
 const { create: createPhone, newTopic } = require('./phone'),
   { create: createUpdater } = require('./update'),
   { pack, unpack } = require('./zip'),
-  { readJson, writeJson } = require('./files'),
+  { readJson, writeJson, writeSafely } = require('./files'),
   lang = require('./app/lang.js'),
   { tr } = lang,
   { isHex } = require('./app/theme.js');
@@ -544,9 +544,7 @@ handle('export', async data => {
     const f = path.join(PHOTOS, id + '.jpg');
     if (fs.existsSync(f)) files.push([`photos/${id}.jpg`, fs.readFileSync(f)]);
   }
-  const t = r.filePath + '.tmp';
-  fs.writeFileSync(t, pack(files));
-  fs.renameSync(t, r.filePath);
+  writeSafely(r.filePath, pack(files));
   return true;
 });
 let staged = new Map(); // photos of a backup that was opened but not accepted yet

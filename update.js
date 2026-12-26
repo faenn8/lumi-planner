@@ -2,6 +2,7 @@
 const { createHash } = require('node:crypto'),
   fs = require('node:fs'),
   path = require('node:path'),
+  { replace } = require('./files'),
   { Readable } = require('node:stream'),
   { pipeline } = require('node:stream/promises');
 const setupName = v => `Lumi-Setup-${v}.exe`;
@@ -133,7 +134,7 @@ function create({ latest, files, current, dir, fetch, tell = () => {}, patience 
           { signal: stop.signal },
         );
         if (n !== want.size || sum.digest('hex') !== want.sha) return set('', 0, 'damaged');
-        fs.renameSync(part, to);
+        replace(part, to);
       }
       set('ready', 100);
     } catch {
