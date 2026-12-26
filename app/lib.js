@@ -356,6 +356,14 @@
     s = s.replace(re('elsejétől'), '1-től').replace(re('elsején|elsejére|elsejéig|elseje'), '1-jén');
 
     // counted from now
+    // "1/2 óra múlva", "két és fél óra múlva", "1-2 óra múlva": the last number alone would be the wrong wait
+    if (
+      new RegExp(
+        B + '(?:\\d+|' + alt(Object.keys(NUM)) + ')(?:[/–-]| (?:és|vagy) )' + AMT + ' (?:múlva|mulva)' + Z,
+        'iu',
+      ).test(s)
+    )
+      return fail();
     if ((m = cut(REL[0]) || cut(REL[1]))) {
       const n = x => NUM[x.toLowerCase()] ?? parseFloat(x.replace(',', '.')),
         u = x => UNIT[x.toLowerCase()],

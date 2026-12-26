@@ -186,6 +186,20 @@ test('a fraction right before an hour is not guessed', () => {
   p('1/2 kg liszt holnap 5-kor', { text: '1/2 kg liszt', day: '2026-12-26', time: '17:00' });
   p('gyógyszer 1/2 szem holnap 8:00', { text: 'gyógyszer 1/2 szem', time: '08:00' });
 });
+test('half of a longer wait is not the whole wait', () => {
+  for (const l of [
+    '1/2 óra múlva tea',
+    'két és fél óra múlva hívni anyát',
+    '2 és fél óra múlva hívni anyát',
+    '1-2 óra múlva hívni anyát',
+    'tea 5–10 perc múlva',
+    'egy vagy két óra múlva séta',
+  ])
+    p(l, { text: l, day: '', time: '', rep: '', rel: false, unsure: true });
+  p('fél óra múlva tea', { text: 'tea', rel: true });
+  p('2 óra és 10 perc múlva tea', { text: 'tea', rel: true });
+  p('Anna és Peti 10 perc múlva', { text: 'Anna és Peti', rel: true });
+});
 test('"every" only counts right before the day', () => {
   p('minden számlát pénteken befizetni', { text: 'minden számlát befizetni', day: base, rep: '' });
   p('pay every bill on friday', { rep: '', day: base });
