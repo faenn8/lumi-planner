@@ -1,6 +1,6 @@
 const test = require('node:test'),
   assert = require('node:assert/strict'),
-  { parse, occurs, nextDue, add, diff, reminders } = require('../app/lib.js');
+  { parse, occurs, nextDue, add, diff, iso, reminders } = require('../app/lib.js');
 const base = '2026-12-25'; // a Friday
 const noon = new Date(2026, 11, 25, 12, 0),
   p = (s, o, b = base, now = noon, dm) => {
@@ -160,7 +160,7 @@ test('Hungarian clock words', () => {
   p('fogorvos fél 5-kor', { text: 'fogorvos', time: '16:30' });
   p('reggel fél 8-kor futás', { text: 'futás', time: '07:30' });
   p('este háromnegyed 8-kor mozi', { text: 'mozi', time: '19:45' });
-  p('vacsora negyed 9', { time: '08:15' });
+  p('indulás negyed 9', { time: '08:15' }, base, new Date(2026, 11, 25, 7, 0));
   p('fogorvos 3-kor', { time: '15:00' });
   p('hajnali 3-kor repülő', { text: 'repülő', time: '03:00' });
   p('vonat 16.30-kor', { text: 'vonat', time: '16:30' });
@@ -223,4 +223,124 @@ test('one repeating event with several days, and days taken out', () => {
   assert.ok(occurs({ day: '2027-02-28', dom: 31, rep: 'm' }, '2027-03-31'));
   assert.ok(!occurs({ day: '2027-02-28', dom: 31, rep: 'm' }, '2027-03-28'));
   assert.equal(nextDue({ day: '2026-12-31', rep: 'd' }), '2027-01-01');
+});
+
+/* ---- found on the night of 26 December 2026 ---- */
+const sat = '2026-12-26', // a Saturday, half past two in the afternoon
+  half = new Date(2026, 11, 26, 14, 30),
+  q = (s, o, now = half, dm) => p(s, o, iso(now), now, dm),
+  same = s => q(s, { text: s, day: '', time: '', rep: '', unsure: true });
+test('weeks ahead together with a weekday', () => {
+  const mon = new Date(2026, 11, 28, 9, 0);
+  q('két hét múlva szerda 10:00 orvos', { text: 'orvos', day: '2027-01-13', time: '10:00' }, mon);
+  q('in two weeks on monday 10:00 doctor', { text: 'doctor', day: '2027-01-11' }, mon);
+  same('két hét múlva szerda 10:00 orvos'); // on a Saturday this could be the 6th or the 13th
+  same('3 nap múlva hétfőn buli'); // three days from now is a Tuesday
+});
+test('a date and a weekday that do not match are not guessed', () => {
+  q('csütörtök december 31 buli', { text: 'buli', day: '2026-12-31' });
+  same('szerda december 31 buli');
+  same('friday jan 5 10:00 dentist');
+});
+test('a repeat that starts on a date falls on its own weekdays', () => {
+  q('január 5-től minden kedden 18:00 edzés', { text: 'edzés', day: '2027-01-05', time: '18:00', rep: 'w' });
+  q('január 5-től minden hétfőn 18:00 edzés', { text: 'edzés', day: '2027-01-11', time: '18:00', rep: 'w' });
+  q('gym every mon wed 6pm jan 5', { text: 'gym', rep: 'w', day: '2027-01-06', days: ['2027-01-06', '2027-01-11'] });
+});
+test('endings on dates do not stay behind', () => {
+  q('január 4-ig leadni a dolgozatot', { text: 'leadni a dolgozatot', day: '2027-01-04' });
+  q('január 3án ebéd', { text: 'ebéd', day: '2027-01-03' });
+  q('31én buli', { text: 'buli', day: '2026-12-31' });
+  q('2027.01.12-ig befizetni', { text: 'befizetni', day: '2027-01-12' });
+  same('január 5-től szabadság');
+  same('január 5-től 10-ig szabadság');
+});
+test('the first of the month in words', () => {
+  q('minden hónap elsején lakbér', { text: 'lakbér', day: '2027-01-01', rep: 'm' });
+  q('május elseje majális', { text: 'majális', day: '2027-05-01' });
+  q('május elsején majális', { text: 'majális', day: '2027-05-01' });
+  same('minden hónap első hétfőjén 18:00 gyűlés');
+  same('minden hónap utolsó napján zárás');
+});
+test('from one time to another', () => {
+  q('kedd 16:30-17:30 edzés', { text: 'edzés (16:30–17:30)', day: '2026-12-29', time: '16:30' });
+  q('meeting holnap 10:00 - 12:00', { text: 'meeting (10:00–12:00)', day: '2026-12-27', time: '10:00' });
+  q('hétfő 9:00-tól 17:00-ig munka', { text: 'munka (9:00–17:00)', day: '2026-12-28', time: '09:00' });
+  q('hétfőn 9-től 17-ig munka', { text: 'munka (9–17)', day: '2026-12-28', time: '09:00' });
+  q('kedden 8-tól 4-ig meló', { text: 'meló (8–4)', time: '08:00' });
+  q('holnap délután 2-től 4-ig tanulás', { text: 'tanulás (2–4)', time: '14:00' });
+  q('call 3pm-4pm tomorrow', { text: 'call (3pm–4pm)', day: '2026-12-27', time: '15:00' });
+  q('call 3-4pm tomorrow', { text: 'call (3–4pm)', time: '15:00' });
+  q('lunch 11-1pm tomorrow', { text: 'lunch (11–1pm)', time: '11:00' });
+  q('Arbeit montag 14-16 uhr', { text: 'Arbeit (14–16)', time: '14:00' });
+  q('montag von 9 bis 17 uhr Arbeit', { text: 'Arbeit (9–17)', time: '09:00' });
+  q('monday from 9:00 to 17:00 work', { text: 'work (9:00–17:00)', time: '09:00' });
+  q('10-12 meeting holnap', { text: '10-12 meeting', time: '' });
+  q('számolj 1-től 10-ig', { text: 'számolj 1-től 10-ig', day: '', time: '' });
+  same('film 2:15-4:15');
+});
+test('from one weekday to another is not one day', () => {
+  for (const l of [
+    'hétfőtől péntekig 8:00 suli',
+    'mon-fri 9:00 work',
+    'monday to friday 9:00 work',
+    'Montag bis Freitag 8:00 Schule',
+  ])
+    same(l);
+});
+test('"at 5" is a time', () => {
+  q('call mom tomorrow at 5', { text: 'call mom', day: '2026-12-27', time: '17:00' });
+  q('call mom at 5 tomorrow', { text: 'call mom', day: '2026-12-27', time: '17:00' });
+  q('dentist jan 5 at 10', { text: 'dentist', day: '2027-01-05', time: '10:00' });
+  q('dinner tomorrow evening at 8', { text: 'dinner', time: '20:00' });
+  q('meet at 10 downing street', { text: 'meet at 10 downing street', day: '', time: '' });
+});
+test('parts of the day in English and German', () => {
+  q('movie tonight at 8', { text: 'movie', day: sat, time: '20:00' });
+  q('run tomorrow morning at 6', { text: 'run', day: '2026-12-27', time: '06:00' });
+  q('call tomorrow at 8 in the evening', { text: 'call', day: '2026-12-27', time: '20:00' });
+  q('heute abend um 8 uhr Kino', { text: 'Kino', day: sat, time: '20:00' });
+  q('morgen 8 uhr abends Kino', { text: 'Kino', day: '2026-12-27', time: '20:00' });
+  q('morgen nachmittag 3 uhr Kaffee', { text: 'Kaffee', day: '2026-12-27', time: '15:00' });
+  q('every evening at 8:00 pills', { text: 'pills', rep: 'd', time: '20:00' });
+  q('jeden abend 8 uhr Tablette', { text: 'Tablette', rep: 'd', time: '20:00' });
+  q('buy evening dress tomorrow', { text: 'buy evening dress', time: '' });
+});
+test('an hour that is over today means the evening', () => {
+  q('vacsora 7-kor', { text: 'vacsora', day: sat, time: '19:00' });
+  q('buli ma 9-kor', { text: 'buli', day: sat, time: '21:00' });
+  q('ma fél 8-kor vacsora', { time: '19:30' });
+  q('vacsora 7-kor', { time: '07:00' }, new Date(2026, 11, 26, 6, 0));
+  q('ma reggel 7-kor futás', { time: '07:00' });
+  q('hétfőn 7-kor futás', { time: '07:00' });
+  q('szombaton 10-kor piac', { day: '2027-01-02', time: '10:00' });
+  q('minden nap 7-kor torna', { time: '07:00' });
+  q('gyógyszer 08:00', { time: '08:00' });
+  p('vacsora 7-kor', { time: '07:00', day: '2026-12-30' }, '2026-12-30', half); // another day is on screen
+});
+test('the small hours still to come', () => {
+  q('éjjel 2-kor vonat', { text: 'vonat', day: '2026-12-27', time: '02:00' });
+  q('ma éjjel 2-kor vonat', { text: 'vonat', day: '2026-12-27', time: '02:00' });
+  q('hajnali 4-kor repülő', { text: 'repülő', day: '2026-12-27', time: '04:00' });
+  q('hajnali 4-kor repülő', { day: sat }, new Date(2026, 11, 26, 1, 0));
+  q('holnap hajnali 4-kor repülő', { day: '2026-12-27' });
+});
+test('more ways to say how often', () => {
+  q('minden év március 12 Anna szülinapja', { text: 'Anna szülinapja', day: '2027-03-12', rep: 'y' });
+  q('minden hétvégén 10:00 futás', { text: 'futás', rep: 'w', days: ['2026-12-26', '2026-12-27'] });
+  q('hétvégente takarítás', { text: 'takarítás', rep: 'w' });
+  q('brunch every weekend 11:00', { text: 'brunch', rep: 'w', days: ['2026-12-26', '2026-12-27'] });
+  q('hétvégén takarítás', { text: 'hétvégén takarítás', day: '', rep: '' });
+});
+test('a number at the end of a line is not the hour of a repeat', () => {
+  q('minden este read chapter 7', { text: 'read chapter 7', rep: 'd', time: '' });
+  q('minden este 8', { rep: 'd', time: '20:00' });
+  q('minden este gyógyszer 8-kor', { text: 'gyógyszer', rep: 'd', time: '20:00' });
+  q('minden este mozi fél 9-kor', { text: 'mozi', rep: 'd', time: '20:30' });
+  q('jeden morgen Kapitel 7 8:00', { text: 'Kapitel 7', rep: 'd', time: '08:00' }, half, true);
+});
+test('small slips', () => {
+  q('15:30ra fodrász', { text: 'fodrász', time: '15:30' });
+  same('tegnap 10:00 fogorvos');
+  q('amit tegnap olvastam', { text: 'amit tegnap olvastam', unsure: false });
 });

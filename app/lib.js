@@ -170,7 +170,9 @@
   /* "dentist tue 4pm", "edzés minden második hétfő 18:30", "2027.01.12 10:00 fogorvos", "jövő kedden fél 5-kor", "buy flowers".
    base is the day on screen, now is the real time. dm: 12.01. means 12 January (German) instead of 1 December.
    unsure: there is a date in there that cannot be expressed; the caller keeps the line untouched instead of guessing. */
-  const PART = '(?:(hajnali?|hajnalban|reggel|délelőtt|de\\.|délután|du\\.?|este|éjjel) )?',
+  const DAYPART =
+      'hajnali?|hajnalban|reggel|délelőtt|de\\.|délután|du\\.?|este|éjjel|morning|afternoon|evening|tonight|night|morgens|früh|vormittags?|nachmittags?|abends?|nachts?',
+    PART = '(?:(' + DAYPART + ') )?',
     AT = '(?:at |um |@)?';
   const ORD = 'első|harmadik|negyedik|utolsó|múlt|first|third|fourth|last|ersten|dritten|vierten|letzten';
   const FORMS = WD.map((l, i) => [
@@ -203,6 +205,9 @@
     esténként: 'este',
     estefelé: 'este',
   };
+  // "hétfőtől", "első hétfőjén": a stretch of days, or one day a month. One entry cannot say either.
+  const NOT_ONE = 'hétfőtől|keddtől|szerdától|csütörtöktől|péntektől|szombattól|vasárnaptól',
+    WHOSE = 'hétfőj?én?|keddj?én?|szerdáján?|csütörtökj?én?|péntekj?én?|szombatján?|vasárnapján?|(?:munka)?napján?';
   // a number like 2:15 next to one of these is how long something takes, not when it starts
   const LONG =
     'hossz[úa]\\p{L}*|óra hossz\\p{L}*|órás|perces|percig|óráig|long|lang|hours?|hrs?|stunden|minutes?|minuten|mins?';
@@ -214,7 +219,13 @@
       days = [],
       rel = false,
       m,
-      late = 0;
+      late = 0,
+      from = false, // "január 5-től": only a repeat can start on a day
+      weeks = false, // "két hét múlva": the week is known, the day may still follow
+      both = '', // "16:30–17:30", kept in the text because an entry has no end
+      named = '', // how the day was named: a date, "today", or not at all
+      bare = false, // "7-kor": could be morning or evening
+      wee = ''; // "éjjel 2-kor", "hajnali 4-kor"
     const real = iso(now),
       re = (x, f = 'iu') => new RegExp(B + '(?:' + x + ')' + Z, f);
     const cut = r => {
@@ -247,7 +258,8 @@
       long = alt(FORMS.map(l => l.filter(w => w.length > 5 || /[^a-z]/.test(w) || w === 'kedd' || w === 'szerda')));
 
     if (
-      re(`(?:${ORD}) (?:${list})`).test(s) ||
+      re(`(?:${ORD}) (?:${list}|${WHOSE})`).test(s) ||
+      re(`${NOT_ONE}|(?:${list})(?: ?[-–] ?| (?:to|until|till|through|bis) )(?:${list})`).test(s) ||
       re(
         '(?:minden|every|jede[nrs]?|alle) (?:harmadik|negyedik|third|fourth|dritten?|[3-9]\\.?|three|four|drei|vier) (?:nap|day|hét|héten|week|hónap(?:ban)?|month|tage?|wochen?|monate?|' +
           list +
@@ -269,6 +281,8 @@
     );
     s = s.replace(re(Object.keys(PARTS).join('|')), x => 'minden ' + PARTS[x.toLowerCase()]);
 
+    s = s.replace(re('elsején|elsejére|elsejéig|elseje'), '1-jén');
+
     // counted from now
     if ((m = cut(REL[0]) || cut(REL[1]))) {
       const n = x => NUM[x.toLowerCase()] ?? parseFloat(x.replace(',', '.')),
@@ -276,8 +290,10 @@
         us = [u(m[2]), ...(m[4] ? [u(m[4])] : [])],
         total = n(m[1]) * us[0] + (m[4] ? n(m[3]) * us[1] : 0);
       if (!(total > 0 && total < 5e6)) return fail();
-      if (us.every(x => x >= 1440)) day = add(real, Math.round(total / 1440));
-      else {
+      if (us.every(x => x >= 1440)) {
+        day = add(real, Math.round(total / 1440));
+        weeks = us.every(x => x === 10080);
+      } else {
         const t = new Date(Math.ceil((+now + total * 6e4) / 6e4) * 6e4);
         day = iso(t);
         time = pad(t.getHours()) + ':' + pad(t.getMinutes());
@@ -286,19 +302,24 @@
     }
 
     // dates in numbers come before times, or 2027.01.12 10:00 would lose its date
-    const END = '\\.?(?:-?j?[aáeé]n|-?[rt][ea])?(?![\\p{L}\\d])';
+    const SUF = '(?:-?(?:j?[aáeé]n|[rt][ea]|t[oóöő]l|ig))?',
+      END = '\\.?' + SUF + Z,
+      since = x => (from = /\dt[oóöő]l$|\W-?t[oóöő]l$/iu.test(x.trim()));
     if ((m = s.match(new RegExp('(?<![\\d.])(20\\d\\d)([-./]) ?(\\d{1,2})\\2 ?(\\d{1,2})' + END, 'iu')))) {
       if (!valid(+m[1], +m[3], +m[4])) return fail();
       day = ymd(+m[1], +m[3], +m[4]);
+      since(m[0]);
       s = s.replace(m[0], ' ');
     } else if ((m = s.match(new RegExp('(?<![\\d.])(\\d{1,2})\\. ?(\\d{1,2})\\. ?(20\\d\\d)' + END, 'iu')))) {
       if (!valid(+m[3], +m[2], +m[1])) return fail();
       day = ymd(+m[3], +m[2], +m[1]);
+      since(m[0]);
       s = s.replace(m[0], ' ');
-    } else if ((m = s.match(/(?<![\d.,:])(\d{1,2})\. ?(\d{1,2})\.(?:-?j?[aáeé]n)?(?![\d\p{L}])/iu))) {
+    } else if ((m = s.match(new RegExp('(?<![\\d.,:])(\\d{1,2})\\. ?(\\d{1,2})\\.' + SUF + Z, 'iu')))) {
       const [mo, d] = dm ? [+m[2], +m[1]] : [+m[1], +m[2]];
       if (soonest(mo, d)) {
         day = soonest(mo, d);
+        since(m[0]);
         s = s.replace(m[0], ' ');
       }
     }
@@ -308,9 +329,7 @@
       let y, mi, d;
       if (
         (m = cut(
-          re(
-            `(?:(20\\d\\d)\\.? )?(?:on |am )?(${front})\\.? (\\d{1,2})(?:st|nd|rd|th|-?j?[aáeé]n|\\.)?(?:,? (20\\d\\d))?`,
-          ),
+          re(`(?:(20\\d\\d)\\.? )?(?:on |am )?(${front})\\.? (\\d{1,2})(?:st|nd|rd|th|\\.)?${SUF}(?:,? (20\\d\\d))?`),
         ))
       )
         [y, mi, d] = [m[1] || m[4], idx(MO, m[2]) + 1, +m[3]];
@@ -319,8 +338,10 @@
       if (m) {
         day = y ? (valid(+y, mi, d) ? ymd(+y, mi, d) : '') : soonest(mi, d);
         if (!day) return fail();
+        since(m[0]);
       }
     }
+    if (day && !weeks) named = 'date';
 
     // repeats
     if (
@@ -344,27 +365,47 @@
     else if (
       (m = cut(
         re(
-          '(?:minden|every|jeden) (reggel|délelőtt|délután|este|morning|afternoon|evening|night|morgen|vormittag|nachmittag|abend)',
+          '(?:minden|every|jeden) (reggel|délelőtt|délután|este|morning|afternoon|evening|night|morgen|vormittag|nachmittag|abend)', // the word goes back in front of the time below
         ),
       ))
     ) {
       rep = 'd';
-      if (/^(reggel|dél|este)/i.test(m[1]))
+      if (/^(reggel|dél|este)/i.test(m[1])) {
+        const word = ' ' + m[1].toLowerCase();
+        if (/^ ?\d{1,2} $/.test(s.slice(m.index))) s = s.slice(0, m.index) + word + ' ' + s.slice(m.index).trim() + ' ';
+        else
+          s = s.replace(
+            new RegExp(
+              '(?= (?:' + AT + ')?(?:(?:fél|negyed|háromnegyed) \\d|\\d{1,2}(?:[:.]\\d\\d|-?kor|-r[ae]| ?óra)))',
+              'iu',
+            ),
+            word,
+          );
+      } else
         s = s.replace(
-          new RegExp('(?= (?:' + AT + ')?(?:fél |negyed |háromnegyed )?\\d)', 'iu'),
-          ' ' + m[1].toLowerCase(),
+          new RegExp('(?= (?:(?:at |um )?\\d{1,2}(?::\\d\\d(?! ?[ap]m)| uhr)|at \\d{1,2} ))', 'iu'),
+          ' ' + m[1].toLowerCase().replace('morgen', 'morgens'),
         );
     } else if (cut(re('(?:minden )?hétköznap(?:onként|okon)?|(?:every |on )?weekdays?|werktags'))) {
       rep = 'w';
       days = [0, 1, 2, 3, 4];
+    } else if (
+      cut(re('minden hétvégén?|hétvégente|hétvégenként|every weekend|(?:on )?weekends|jedes wochenende|wochenends'))
+    ) {
+      rep = 'w';
+      days = [5, 6];
     } else if (cut(re('hetente|hetenként|minden héten|every week|weekly|jede woche|wöchentlich'))) rep = 'w';
     else if (cut(re('havonta|havonként|minden hónap(?:ban)?|every month|monthly|jeden monat|monatlich'))) rep = 'm';
-    else if (cut(re('évente|évenként|minden évben|every year|yearly|annually|jedes jahr|jährlich'))) rep = 'y';
+    else if (cut(re('évente|évenként|minden év(?:ben)?|every year|yearly|annually|jedes jahr|jährlich'))) rep = 'y';
     const nextMonth = !!s.match(re('jövő hónap(?:ban)?|next month|nächsten monat'));
     if (
       !day &&
       (m = s.match(
-        re('(?:on the |am )?(\\d{1,2})(?:-j?[aáeé]n' + (rep === 'm' || nextMonth ? '|st|nd|rd|th|\\.' : '') + ')'),
+        re(
+          '(?:on the |am )?(\\d{1,2})(?:-j?[aáeé]n|j?[áé]n' +
+            (rep === 'm' || nextMonth ? '|st|nd|rd|th|\\.' : '') +
+            ')',
+        ),
       )) &&
       +m[1] >= 1 &&
       +m[1] <= 31
@@ -372,21 +413,67 @@
       cut(re(m[0].trim().replace(/\./g, '\\.'))) || (s = s.replace(m[0], ' '));
       if (nextMonth) cut(re('jövő hónap(?:ban)?|next month|nächsten monat'));
       day = nth(+m[1], nextMonth ? 1 : 0);
+      named = 'date';
     }
 
     // times. Said without "morning" or "evening", 1 to 5 o'clock means the afternoon.
     const set = (h, mi, part = '', said = false) => {
+      const p = (part || '').toLowerCase(),
+        night = /^(éjjel|night|nacht)/.test(p);
+      bare = said && !p && !/^0/.test(h) && !both;
       h = +h;
       mi = +(mi || 0);
-      const p = part.toLowerCase();
-      if (/^(délután|du|este)/.test(p) || (p === 'éjjel' && h > 8)) {
-        if (h === 12 && !/^d/.test(p)) {
+      if (p === 'tonight' && !day) {
+        day = real;
+        named = 'today';
+      }
+      if (h < 6 && (night || /^hajnal/.test(p))) wee = night ? 'night' : 'dawn';
+      if (/^(délután|du|este|afternoon|evening|tonight|nachmittag|abend)/.test(p) || (night && h > 8)) {
+        if (h === 12 && !/^(d|afternoon|nachmittag)/.test(p)) {
           late = 1;
           h = 0;
         } else if (h < 12) h += 12;
       } else if (!p && said && h >= 1 && h <= 5) h += 12;
       hm(h, mi);
     };
+    // "16:30-17:30", "9-től 17-ig", "3-4pm", "von 9 bis 17 uhr": it starts at the first one, and the text keeps both
+    const DAYS = 'holnapután|holnap|ma|today|tomorrow|tonight|heute|morgen|übermorgen',
+      CLOCK = '(\\d{1,2}(?::[0-5]\\d)?)';
+    m =
+      !rel &&
+      s.match(
+        new RegExp(
+          '(?<![\\p{L}\\d.,:]|(?:fél|negyed|halb|dreiviertel|half|past|to) )(?:(?:von|from|between) )?' +
+            PART +
+            CLOCK +
+            '( ?[ap]m)?(?:(-?t[oóöő]l) | ?[-–] ?| (?:bis|to|until|till) )' +
+            CLOCK +
+            '( ?[ap]m| uhr|-?ig)?' +
+            Z,
+          'iu',
+        ),
+      );
+    if (m) {
+      const [, part, a, ap, tol, b, end = ''] = m,
+        half = /[ap]m/i.test(end),
+        clock = a.includes(':') && b.includes(':'),
+        till = tol && /ig/i.test(end) && (clock || day || rep || re(DAYS + '|' + list).test(s));
+      if (parseInt(a) < 24 && parseInt(b) <= 24 && (clock || half || /uhr/i.test(end) || till)) {
+        const flip = parseInt(a) % 12 > parseInt(b) % 12,
+          mark = ap || (half ? (/p/i.test(end) !== flip ? 'pm' : 'am') : /uhr/i.test(end) ? ' uhr' : tol ? '-kor' : '');
+        s = s.slice(0, m.index) + (part ? ' ' + part : '') + ' ' + a + mark + ' ' + s.slice(m.index + m[0].length);
+        s = s.replace(/\s+/g, ' ');
+        both = ` (${a}${(ap || '').trim()}–${b}${half ? end.trim() : ''})`;
+      }
+    }
+    // "at 8 in the evening", "8 uhr abends": the part of the day goes in front, like everywhere else
+    s = s.replace(
+      re(
+        '((?:at |um )?\\d{1,2}(?::\\d\\d)?(?: uhr)?) (?:in the (morning|afternoon|evening)|at (night)|(morgens|vormittags|nachmittags|abends|nachts))',
+      ),
+      (all, t, x, y, z) =>
+        z && !/^um|:|uhr/i.test(t) ? all : (x || y || z) + ' ' + (/^(?:at|um)|:|uhr/i.test(t) ? t : 'at ' + t),
+    );
     // "film 2:15 hosszú" says how long; a bare "2:15" could be night or afternoon. Neither is guessed.
     const span = new RegExp(
       '(?:hossz[úa]?|játékidő|időtartam|dauer|length|duration):? ?\\d{1,2}[:.]\\d\\d' +
@@ -403,10 +490,7 @@
     else if (
       re('[1-5]:[0-5]\\d').test(s) &&
       !new RegExp(
-        '(?:hajnali?|hajnalban|reggel|délelőtt|de\\.|délután|du\\.?|este|éjjel|at|um|@) ?[1-5]:[0-5]\\d|' +
-          B +
-          '[1-5]:[0-5]\\d ?(?:-?kor|-r[ae]|uhr|am|pm)' +
-          Z,
+        '(?:' + DAYPART + '|at|um|@) ?[1-5]:[0-5]\\d|' + B + '[1-5]:[0-5]\\d ?(?:-?kor|-r[ae]|uhr|am|pm)' + Z,
         'iu',
       ).test(s)
     )
@@ -426,9 +510,16 @@
       const t = +m[3] * 60 + (/to/i.test(m[2]) ? -1 : 1) * (/half/i.test(m[1]) ? 30 : 15),
         h = Math.floor(t / 60);
       set(h, t % 60, /pm/i.test(m[4]) ? 'délután' : /am/i.test(m[4]) ? 'reggel' : '', true);
-    } else if ((m = cut(re('(?:at |@)?(1[0-2]|0?[1-9])(?::([0-5]\\d))?\\s?(am|pm)'))))
-      hm((+m[1] % 12) + (/pm/i.test(m[3]) ? 12 : 0), +(m[2] || 0));
-    else if ((m = cut(re(PART + AT + '([01]?\\d|2[0-3]):([0-5]\\d)(?:(-?kor|-r[ae])| uhr)?'))))
+    } else if ((m = cut(re(PART + '(?:at |@)?(1[0-2]|0?[1-9])(?::([0-5]\\d))?\\s?(am|pm)')))) {
+      if (/^tonight$/i.test(m[1]) && !day) day = real;
+      hm((+m[2] % 12) + (/pm/i.test(m[4]) ? 12 : 0), +(m[3] || 0));
+    } else if (
+      (m =
+        cut(re('(' + DAYPART + ') (?:at |um )(1[0-2]|[1-9])(?! uhr|:)')) ||
+        cut(re('()at (1[0-2]|[1-9])(?=\\s*$| (?:on|next|this|every|' + DAYS + '|' + list + ')' + Z + ')')))
+    )
+      set(m[2], 0, m[1], true);
+    else if ((m = cut(re(PART + AT + '([01]?\\d|2[0-3]):([0-5]\\d)(?:(-?kor|-?r[ae])| uhr)?'))))
       set(m[2], m[3], m[1], !!m[4] || (/\bat /i.test(m[0]) && m[2].length < 2));
     else if ((m = cut(re(PART + '([01]?\\d|2[0-3]) óra ([0-5]?\\d)(?: perc)?-?kor')))) set(m[2], m[3], m[1], true);
     else if (
@@ -455,6 +546,7 @@
       ])
         if (cut(re(x))) {
           day = add(real, n);
+          named = n ? 'date' : 'today';
           break;
         }
     let next = false;
@@ -472,10 +564,22 @@
       const picked = [...new Set(w[2].match(new RegExp(B + '(?:' + list + ')' + Z, 'giu')).map(x => idx(FORMS, x)))];
       if (/^(every|minden|jeden)$/i.test(w[1] || '') && !rep) rep = 'w';
       if (/^(next|jövő|nächst)/i.test(w[1] || '')) next = true;
-      if (!day) days = picked;
+      days = picked;
+      if (day && !rep) {
+        // the date is there already, so the weekday has to agree with it
+        const on = d => add(day, (d - weekday(day) + 7) % 7);
+        if (weeks && picked.length === 1 && on(picked[0]) === add(monday(day), picked[0])) day = on(picked[0]);
+        else if (picked.length > 1 || picked[0] !== weekday(day)) return fail();
+      }
     }
-    if (days.length && !day) {
-      const hour = pad(now.getHours()) + ':' + pad(now.getMinutes());
+    if (from && !rep) return fail();
+    if (!day && (time || rep) && re('tegnap|tegnapelőtt|yesterday|gestern').test(s)) return fail();
+    const hour = pad(now.getHours()) + ':' + pad(now.getMinutes());
+    if (days.length && day && (rep === 'w' || rep === 'b')) {
+      days = days.map(d => add(day, (d - weekday(day) + 7) % 7)).sort();
+      day = days[0];
+    } else if (days.length && !day) {
+      named = 'date';
       days = days
         .map(d => {
           if (next) return add(monday(base), 7 + d);
@@ -492,15 +596,24 @@
       day = base;
       days = [base];
     }
+    if (time && !rep && !rel && day === real && time <= hour) {
+      const eve = pad(+time.slice(0, 2) + 12) + time.slice(2);
+      if (bare && named !== 'date' && time < '12' && eve > hour)
+        time = eve; // "7-kor" in the afternoon is tonight
+      else if (wee && (!named || (wee === 'night' && named === 'today'))) {
+        day = add(day, 1);
+        days = [day];
+      }
+    }
     if (late) {
       days = days.map(d => add(d, 1));
       day = add(day, 1);
     }
-    const text =
-      s
+    const rest = s
         .replace(/\s+/g, ' ')
         .replace(/^[\s,–-]+|[\s,–-]+$/g, '')
-        .replace(/ (?:at|on|every|minden|jeden|um|am)$/i, '') || line.trim();
+        .replace(/ (?:at|on|every|minden|jeden|um|am)$/i, ''),
+      text = rest ? rest + (time ? both : '') : line.trim();
     return { text, day, time, rep, days, rel, unsure: false };
   }
 
