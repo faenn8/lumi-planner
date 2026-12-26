@@ -27,9 +27,12 @@ test('a damaged or foreign file is refused, not half read', () => {
 });
 test('Windows can open it, and we can open a zip made by Windows', { skip: process.platform !== 'win32' }, () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'lumi-zip-')),
+    // started from PowerShell 7, the older one would pick up the newer one's modules and fail
+    env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^psmodulepath$/i.test(k))),
     ps = c =>
       execFileSync('powershell', ['-NoProfile', '-Command', "$ProgressPreference='SilentlyContinue'; " + c], {
         cwd: d,
+        env,
       });
   try {
     fs.writeFileSync(
@@ -42,11 +45,9 @@ test('Windows can open it, and we can open a zip made by Windows', { skip: proce
     ps('Expand-Archive a.zip out; Compress-Archive out/planner.json,out/photos b.zip');
     assert.ok(fs.readFileSync(path.join(d, 'out/planner.json')).equals(json));
     assert.ok(fs.readFileSync(path.join(d, 'out/photos/x.jpg')).equals(jpg));
-    assert.ok(
-      unpack(fs.readFileSync(path.join(d, 'b.zip')))
-        .get('planner.json')
-        .equals(json),
-    );
+    const b = unpack(fs.readFileSync(path.join(d, 'b.zip'))); // Windows writes photos\\x.jpg here
+    assert.ok(b.get('planner.json').equals(json));
+    assert.ok(b.get('photos/x.jpg').equals(jpg));
   } finally {
     fs.rmSync(d, { recursive: true, force: true });
   }

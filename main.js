@@ -446,14 +446,12 @@ handle('phoneSync', list => {
     hide: prefs.phoneHide,
     tr,
     list: prefs.phone
-      ? list
-          .slice(0, 100)
-          .map(r => ({
-            key: String(r.key).slice(0, 200),
-            title: String(r.title).slice(0, 200),
-            body: String(r.body).slice(0, 300),
-            at: +r.at || 0,
-          }))
+      ? list.slice(0, 100).map(r => ({
+          key: String(r.key).slice(0, 200),
+          title: String(r.title).slice(0, 200),
+          body: String(r.body).slice(0, 300),
+          at: +r.at || 0,
+        }))
       : [],
   });
 });

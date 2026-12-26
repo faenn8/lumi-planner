@@ -56,7 +56,7 @@ function unpack(b) {
       full = b.readUInt32LE(p + 24),
       n = b.readUInt16LE(p + 28),
       at = b.readUInt32LE(p + 42),
-      name = b.toString('utf8', p + 46, p + 46 + n);
+      name = b.toString('utf8', p + 46, p + 46 + n).replace(/\\/g, '/');
     p += 46 + n + b.readUInt16LE(p + 30) + b.readUInt16LE(p + 32);
     if (name.endsWith('/')) continue;
     if ((total += full) > MAX) throw new Error('Too big');
