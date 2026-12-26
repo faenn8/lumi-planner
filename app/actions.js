@@ -49,12 +49,10 @@ const made = p =>
           newId('event'),
           { k: 'event', text: p.text, day: d, time: p.time, prep: 0, rep: p.rep, at0: Date.now() + i },
         ])
-      : [
-          [
-            newId('task'),
-            { k: 'task', text: p.text, day: p.day, min: 15, star: 0, steps: [], done: false, at0: Date.now() },
-          ],
-        ];
+      : (p.days.length ? p.days : ['']).map((d, i) => [
+          newId('task'),
+          { k: 'task', text: p.text, day: d, min: 15, star: 0, steps: [], done: false, at0: Date.now() + i },
+        ]);
 const A = {
   async zoom(z) {
     pref = await api.prefs({ zoom: Math.min(2, Math.max(0.6, Math.round(z * 10) / 10)) });
@@ -114,6 +112,10 @@ const A = {
     mapId = id;
     nodeId = 'r';
     render(true);
+  },
+  bub(v) {
+    [mapId, nodeId] = v.split('|');
+    go('maps');
   },
   maps() {
     mapId = null;
@@ -284,6 +286,8 @@ const A = {
     if (v === 'year') yv = YEAR();
     if (v === 'money') moneyN = 100;
     if (v === 'maps') mapId = null;
+    if (v === tab && v === 'calendar') mon = today().slice(0, 7);
+    if (v === tab && v === 'week') cur = today();
     go(v);
   },
   sub(k) {

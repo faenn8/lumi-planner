@@ -13,6 +13,7 @@
     "smoke": "node test/smoke.mjs",
     "features": "node test/features.mjs",
     "updates": "node test/update.mjs",
+    "screens": "node test/screens.mjs",
     "format": "prettier --write .",
     "dist": "electron-builder --win --publish never"
   },

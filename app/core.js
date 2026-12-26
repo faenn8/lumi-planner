@@ -3,6 +3,12 @@
 /* ---------- helpers ---------- */
 const $ = i => document.getElementById(i),
   esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+// for searching: "kave" finds "Kávé"
+const plainer = s =>
+  String(s ?? '')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase();
 const { tr, loc } = lang,
   { THEMES, isHex } = themes;
 const { pad, iso, dt, add, diff, monday, weekday, occurs, nextDue, parse, reminders, upcoming } = lib,

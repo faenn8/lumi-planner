@@ -24,6 +24,14 @@ const tabsOf = (v, l) =>
 const tickLi = (t, r = '') =>
   `<li class="${t.done ? 'done' : ''}"><input type="checkbox" data-a="tick" data-id="${t.id}" ${t.done ? 'checked' : ''} aria-label="${tr('Done: {0}', esc(t.text))}">${btn('edit', t.id, (t.star && !t.done ? '★ ' : '') + t.text, 'nm')}${r}</li>`;
 const li = (t, r = '') => `<li>${btn('edit', t.id, t.text, 'nm')}${r}</li>`;
+// something found: a map opens at the bubble that has the words, everything else opens its form
+const hit = (h, f) => {
+  const n = h.k === 'map' && !plainer(h.text).includes(f) && h.nodes.find(x => plainer(x.t).includes(f)),
+    kind = `<span class="pill">${tr(K[h.k][0])}</span>`;
+  return h.k === 'map'
+    ? `<li>${btn('bub', h.id + '|' + (n ? n.i : 'r'), h.text, 'nm')}${n ? `<span class="sm">${esc(n.t)}</span>` : ''}${kind}</li>`
+    : li(h, kind);
+};
 const list = (a, f, empty) => (a.length ? `<ul>${a.map(f).join('')}</ul>` : `<p class="dim">${empty}</p>`);
 const card = (h, body, b = '', c = '') =>
   `<section class="card ${c}"><div class="row sb"><h2>${h}</h2><div class="row">${b}</div></div>${body}</section>`;
@@ -107,8 +115,9 @@ const V = {
       nm = hr * 60 + d0.getMinutes(),
       H = all('habit'),
       M = monday(cur);
-    const total = open.length + did.length + ev.length + H.length,
-      got = did.length + ev.filter(e => D.ev.includes(e.id)).length + H.filter(h => D.h.includes(h.id)).length,
+    const timed = ev.filter(e => e.time), // only these have a box to tick
+      total = open.length + did.length + timed.length + H.length,
+      got = did.length + timed.filter(e => D.ev.includes(e.id)).length + H.filter(h => D.h.includes(h.id)).length,
       pc = total ? Math.round((got / total) * 100) : 0;
     const old = cur === real ? T.filter(t => !t.done && t.day && t.day < real) : [],
       hi = hr < 5 ? tr('still up') : hr < 12 ? tr('good morning') : hr < 18 ? tr('good afternoon') : tr('good evening'),
@@ -241,9 +250,19 @@ const V = {
         today() < Y0 ? tr('almost here') : tr('the whole year'),
         tr('My <i>{0}</i>', yv),
         today() < Y0
-          ? tr('Starts in {0} days. No resolutions needed.', diff(today(), Y0))
+          ? tr(
+              diff(today(), Y0) === 1
+                ? 'Starts in 1 day. No resolutions needed.'
+                : 'Starts in {0} days. No resolutions needed.',
+              diff(today(), Y0),
+            )
           : left_ >= 0
-            ? tr('{0} days left, all of them optional fresh starts.', left_)
+            ? tr(
+                left_ === 1
+                  ? '1 day left, an optional fresh start.'
+                  : '{0} days left, all of them optional fresh starts.',
+                left_,
+              )
             : '',
         btn('yv', -1, String(yv - 1), '', `aria-label="${tr('Earlier')}: ${yv - 1}"`) +
           btn('yv', 1, String(yv + 1), '', `aria-label="${tr('Later')}: ${yv + 1}"`),
@@ -439,17 +458,21 @@ const V = {
       some = T.filter(t => t.someday),
       one = inb[0],
       r = today(),
-      f = find.toLowerCase();
+      f = plainer(find);
     const hits = f
       ? [...S]
           .filter(
             ([, d]) =>
               K[d.k] &&
-              [d.text, d.note, d.author, d.ref].some(x =>
-                String(x || '')
-                  .toLowerCase()
-                  .includes(f),
-              ),
+              [
+                d.text,
+                d.note,
+                d.author,
+                d.ref,
+                d.cat,
+                ...(d.steps || []).map(s => s.t),
+                ...(d.nodes || []).map(n => n.t),
+              ].some(x => plainer(x).includes(f)),
           )
           .slice(0, 50)
           .map(([id, d]) => ({ id, ...d }))
@@ -464,7 +487,7 @@ const V = {
       (hits
         ? card(
             hits.length ? tr(hits.length === 1 ? '{0} match' : '{0} matches', hits.length) : tr('No matches'),
-            list(hits, h => li(h, `<span class="pill">${tr(K[h.k][0])}</span>`), tr('Try fewer letters.')),
+            list(hits, h => hit(h, f), tr('Try fewer letters.')),
             btn('unfind', '', tr('Clear search')),
           )
         : (one
@@ -566,7 +589,7 @@ const V = {
   },
   habits() {
     const H = all('habit'),
-      M = monday(cur);
+      M = monday(today());
     return (
       head(
         tr('small counts'),

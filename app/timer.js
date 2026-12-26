@@ -145,6 +145,8 @@ setInterval(() => {
     const d = today();
     if (d !== ld) {
       if (cur === ld) cur = d;
+      if (mon === ld.slice(0, 7)) mon = d.slice(0, 7);
+      if (yv === +ld.slice(0, 4)) yv = YEAR();
       ld = d;
       if (ready) render();
     } else if (tab === 'today' && ready) render();

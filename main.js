@@ -291,10 +291,38 @@ function passOn(t) {
   });
 }
 const saved = new Map();
+// Where the window was left. A place that is no longer on any screen does not count.
+function place() {
+  const a = prefs.at;
+  if (plain(a) && [a.x, a.y, a.width, a.height].every(Number.isInteger)) {
+    const s = screen.getDisplayMatching(a).workArea,
+      w = Math.min(a.x + a.width, s.x + s.width) - Math.max(a.x, s.x),
+      top = a.y >= s.y - 8 && a.y < s.y + s.height - 80;
+    if (w > 200 && top) return { x: a.x, y: a.y, width: a.width, height: a.height };
+  }
+  const s = screen.getPrimaryDisplay().workAreaSize;
+  return { width: Math.min(1360, s.width), height: Math.min(900, s.height) };
+}
+let placeT;
+function savePlace() {
+  clearTimeout(placeT);
+  if (!win || win.isMinimized() || !win.isVisible()) return;
+  const at = win.getNormalBounds(),
+    full = win.isMaximized();
+  if (JSON.stringify([at, full]) === JSON.stringify([prefs.at, prefs.full])) return;
+  prefs.at = at;
+  prefs.full = full;
+  try {
+    writeJson(PREFS, prefs);
+  } catch {} // not worth a message
+}
+function keepPlace() {
+  clearTimeout(placeT);
+  placeT = setTimeout(savePlace, 400);
+}
 function create() {
   win = new BrowserWindow({
-    width: 1360,
-    height: 900,
+    ...place(),
     minWidth: 940,
     minHeight: 600,
     show: false,
@@ -313,6 +341,8 @@ function create() {
   }); // the timer may ring before the first click
   win.loadURL('app://planner/index.html');
   win.webContents.on('did-finish-load', zoom);
+  if (prefs.full === true) win.once('show', () => win.maximize());
+  for (const e of ['resize', 'move', 'maximize', 'unmaximize']) win.on(e, keepPlace);
   win.once('ready-to-show', () => {
     if (!process.argv.includes('--hidden') || !prefs.tray) win.show();
   });
@@ -327,6 +357,7 @@ function create() {
     app.quit();
   });
   win.on('close', e => {
+    savePlace();
     if (quitting || !prefs.tray || !tray) return;
     e.preventDefault();
     win.hide();
