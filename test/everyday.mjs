@@ -133,7 +133,111 @@ try {
   assert.match(L[0][1], /Pills \(08:00\), Lunch \(11:00\)/);
   await page.clock.runFor(180000);
   eq(await rang(), []);
-  // nothing to say about what was ticked, or when reminders are off
+
+  // every text can be read, in dark and light looks, on every page
+  await page.evaluate(() => {
+    const d = today();
+    put([
+      ['habit-1', { k: 'habit', text: 'Walk', goal: 7, at0: 1, done: false }],
+      ['habit-2', { k: 'habit', text: 'Read', goal: 7, at0: 2, done: false }],
+      ['day-' + d, { ...dd(d), h: ['habit-1'], good: 'Sun', water: 3, mood: 'Good' }],
+      ['week-' + monday(d), { k: 'week', win: 'Slept well' }],
+      ['month-' + d.slice(0, 7), { k: 'month', goals: 'Walk more', refl: 'Tea' }],
+      ['since-1', { k: 'since', text: 'No takeaway', day: '2027-01-01', at0: 1, done: false }],
+      ['money-1', { k: 'money', text: 'Tea', amount: 5, dir: 'out', day: d, cat: '', at0: 1, done: false }],
+      ['map-1', { k: 'map', text: 'House', nodes: [{ i: 'a', p: 'r', t: 'Kitchen' }], at0: 1, done: false }],
+      ['wish-1', { k: 'wish', text: 'Headphones', amount: 5, at0: 1, done: false }],
+      ['goal-1', { k: 'goal', text: 'Run', steps: [{ t: 'Shoes', d: true }], at0: 1, done: false }],
+      ['trip-1', { k: 'trip', text: 'Vienna', day: d, note: 'Tea', at0: 1, done: false }],
+      ['bill-9', { k: 'bill', text: 'Cat food', amount: 5, day: d, rep: 'm', type: 'buy', at0: 1, done: false }],
+      ['verse-1', { k: 'verse', text: 'Be still', ref: 'Psalm', at0: 1, done: false }],
+      ['task-9', { k: 'task', text: 'Old', day: '2027-01-02', min: 15, star: 1, steps: [], at0: 1, done: false }],
+      ['settings', { ...set_(), k: 'settings', off: [] }],
+    ]);
+  });
+  const unreadable = look =>
+    page.evaluate(async look => {
+      const bad = new Set(),
+        parts = c => {
+          const m = c.match(/[\d.]+/g).map(Number),
+            by = c.startsWith('color(') ? 255 : 1;
+          return [m[0] * by, m[1] * by, m[2] * by, m[3] ?? 1];
+        },
+        over = (t, b) => [0, 1, 2].map(i => t[i] * t[3] + b[i] * (1 - t[3])).concat(1),
+        light = a =>
+          a
+            .slice(0, 3)
+            .map(v => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+            .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0),
+        ratio = (a, b) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
+      // all the colours that can be right behind an element
+      const behind = e => {
+        const glass = [];
+        for (let x = e.matches('.hab .e') ? e.previousElementSibling : e; x; x = x.parentElement) {
+          const c = getComputedStyle(x),
+            stops = [...c.backgroundImage.matchAll(/rgba?\([^)]*\)|color\(srgb[^)]*\)/g)].map(m => parts(m[0])),
+            solid = stops.filter(s => s[3] === 1),
+            b = parts(c.backgroundColor);
+          if (solid.length) return solid.map(s => glass.reduceRight((under, g) => over(g, under), s));
+          if (b[3] === 1) return [glass.reduceRight((under, g) => over(g, under), b)];
+          if (b[3] > 0) glass.push(b);
+        }
+        return [[255, 255, 255, 1]];
+      };
+      const look_ = () => {
+        for (const e of document.querySelectorAll('#view *, #side *, #cap *, dialog[open] *')) {
+          const field = e.matches(
+            'input:not([type=checkbox], [type=range], [type=color], [type=file]), textarea, select',
+          );
+          if (!e.getClientRects().length || e.disabled || e.closest('svg, .fold, .sq, .ring')) continue;
+          if (!field && ![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
+          const c = getComputedStyle(e),
+            size = parseFloat(c.fontSize),
+            need = size >= 24 || (size >= 18.6 && +c.fontWeight >= 700) ? 3 : 4.5,
+            colours = [c.color, ...(e.placeholder ? [getComputedStyle(e, '::placeholder').color] : [])];
+          for (const t of colours)
+            for (const b of behind(e)) {
+              const r = ratio(over(parts(t), b), b);
+              if (r < need)
+                bad.add(
+                  `${look} ${tab}: ${e.tagName} "${(e.value || e.textContent || e.placeholder).trim().slice(0, 30)}" ${r.toFixed(1)}`,
+                );
+            }
+        }
+      };
+      put([['settings', { ...set_(), look }]]);
+      for (const p of PAGES) {
+        tab = p;
+        render(true);
+        look_();
+      }
+      const more = (p, f) => {
+        tab = p;
+        f();
+        render(true);
+        look_();
+      };
+      more('calendar', () => (year = true));
+      year = false;
+      more('maps', () => (mapId = 'map-1'));
+      mapId = null;
+      for (const [p, L] of Object.entries({ vision: 'gl', money: 'xbs', personal: 'tj', faith: 'p' }))
+        for (const t of L) more(p, () => (sub[p] = t));
+      for (const t of ['buy', 'wish']) more('buys', () => (sub.buys = t));
+      sub = {};
+      more('today', () => put([['day-' + today(), { ...dd(today()), energy: 'low' }]]));
+      put([['day-' + today(), { ...dd(today()), energy: 'ok' }]]);
+      openEd('event', null, { day: today(), rep: 'w' });
+      look_();
+      $('dlg').close();
+      openFold('maps');
+      look_();
+      $('fdlg').close();
+      return [...bad];
+    }, look);
+  await page.evaluate(() => put([['settings', { ...set_(), mbg: '#7d7f86', mhot: '#8a7f7f' }]])); // about the worst own colours
+  for (const look of ['night', 'pink', 'sky', 'forest', 'graphite', 'lilac', 'sand', 'mint', 'mine'])
+    eq(await unreadable(look), []);
   eq(errors, []);
   console.log('everyday passed');
 } catch (e) {
