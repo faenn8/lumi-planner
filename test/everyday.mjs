@@ -122,6 +122,28 @@ try {
   await settled(async () => eq((await has())[0], 'tgo'));
   await page.keyboard.press('Enter');
 
+  // two thoughts in a row in the small window: it does not close under the second one
+  await app.evaluate(({ ipcMain }) => {
+    const L = ipcMain._invokeHandlers,
+      real = L.get('closeCapture');
+    globalThis.closed = 0;
+    L.set('closeCapture', (...a) => (globalThis.closed++, real(...a)));
+  });
+  const opens = app.waitForEvent('window'),
+    closed = () => app.evaluate(() => globalThis.closed);
+  await app.evaluate(() => process.emit('lumi-test-capture'));
+  const cap = await opens;
+  await cap.waitForFunction(() => document.getElementById('t').placeholder);
+  await cap.fill('#t', 'first thought');
+  await cap.press('#t', 'Enter');
+  await cap.waitForFunction(() => document.getElementById('t').value === '');
+  await cap.type('#t', 'second');
+  await page.waitForTimeout(1000);
+  eq(await closed(), 0);
+  await cap.press('#t', 'Enter');
+  await settled(async () => eq(await closed(), 1));
+  await settled(() => eq(kinds('task').filter(t => /thought|second/.test(t.text)).length, 2));
+
   // the computer slept through two things: one message about both when it wakes up, and only one
   await rang();
   await page.clock.runFor(60000);
