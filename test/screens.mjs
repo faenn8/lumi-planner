@@ -192,7 +192,7 @@ try {
         if (e.scrollWidth > e.clientWidth + 1 && c.overflow === 'visible' && !c.display.startsWith('inline'))
           L.push(e.tagName + ' ' + e.className + ': ' + e.textContent.slice(0, 40));
       }
-      for (const e of document.querySelectorAll('#view button.nm'))
+      for (const e of document.querySelectorAll('#view button.nm, #view .grow'))
         if (e.clientWidth && e.clientWidth < 70 && e.textContent.length > 12) L.push('squeezed: ' + e.textContent);
       for (const e of document.querySelectorAll('.hab .e')) {
         const a = e.getBoundingClientRect(),
@@ -225,6 +225,38 @@ try {
     }
   }
   await zoom(1);
+  // half of a small laptop screen, and every width up to the usual one
+  await page.evaluate(d => {
+    const o = { mood: 'Hard day', sleep: 7.5, water: 8, move: 45 };
+    put([['day-' + d, { ...dd(d), ...o, good: 'Baked a cake with my mother and talked a lot' }]]);
+  }, T);
+  const L = [];
+  for (const l of ['hu', 'de', 'en']) {
+    await page.evaluate(l => A.lang(l), l);
+    for (const [w, h] of [
+      [540, 400],
+      [683, 728],
+      [700, 600],
+      [800, 600],
+      [940, 600],
+      [1100, 700],
+      [1250, 700],
+    ]) {
+      await app.evaluate(({ BrowserWindow }, [w, h]) => BrowserWindow.getAllWindows()[0].setSize(w, h), [w, h]);
+      await settled(async () => eq((await bounds()).width, w));
+      await settled(async () => eq(await page.evaluate(() => innerWidth), w));
+      for (const p of await page.evaluate(() => PAGES)) {
+        await page.evaluate(p => {
+          tab = p;
+          render(true);
+        }, p);
+        for (const x of await spills()) L.push([l, w, p, x].join(' '));
+      }
+    }
+  }
+  eq(L, []);
+  await page.evaluate(() => A.lang('en'));
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(940, 600));
   // a sum stays on one line, however long
   await page.evaluate(() => A.new('money'));
   await page.fill('#f_text', 'Flat');

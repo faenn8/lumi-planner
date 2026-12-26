@@ -50,6 +50,7 @@ npm run smoke    # a valódi ablak végigkattintása, ideiglenes adatokkal
 npm run features # a második kör: ismétlődések, mentés fotókkal, nagyítás, új telefonos kód
 npm run updates  # a harmadik kör: új verzió jelzése, letöltése és telepítése, ál-GitHubbal
 npm run screens  # a negyedik kör: szám a napról, új hónap, keresés, ablakméret, hosszú szövegek
+npm run everyday # az ötödik kör: ismétlődők szerkesztése, billentyűzet, gépalvás, olvasható színek
 npm run dist     # telepítő a dist mappába
 ```
 

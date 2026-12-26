@@ -312,8 +312,8 @@ function keepPlace() {
 function create() {
   win = new BrowserWindow({
     ...place(),
-    minWidth: 940,
-    minHeight: 600,
+    minWidth: 540, // narrow enough for half of a small laptop screen
+    minHeight: 400,
     show: false,
     backgroundColor: frame().bg,
     icon: ICON,
