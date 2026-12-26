@@ -57,6 +57,11 @@ try {
   await page.fill('#dump', 'cleaning monday and wednesday');
   await page.click('[data-a=sortIt]');
   await settled(() => eq(kinds('task').filter(t => t.text === 'cleaning').length, 2));
+  // a line that could mean several days is not hidden behind "Sorted"
+  await page.fill('#dump', 'milk\nmonday to friday 9:00 course');
+  await page.click('[data-a=sortIt]');
+  await page.waitForSelector('#toast >> text=went to Thoughts as you wrote it');
+  await settled(() => ok(kinds('task').some(t => t.text === 'monday to friday 9:00 course' && !t.day)));
   // "This week" on the habits page is this week, wherever the week page was left
   await go('week');
   await page.click('header [data-a=wk][data-id="7"]');

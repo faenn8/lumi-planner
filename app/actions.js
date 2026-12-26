@@ -64,7 +64,9 @@ const A = {
       .map(x => x.trim())
       .filter(Boolean);
     if (!L.length) return $('dump').focus();
-    const a = L.flatMap(x => made(read(x, today()))),
+    const P = L.map(x => read(x, today())),
+      a = P.flatMap(made),
+      odd = P.filter(p => p.unsure).map(p => (p.text.length > 40 ? p.text.slice(0, 40).trim() + '…' : p.text)),
       e = a.filter(x => x[1].k === 'event').length,
       t = a.length - e;
     clr('dump');
@@ -79,7 +81,15 @@ const A = {
         [e && tr(e > 1 ? '{0} dates' : '{0} date', e), t && tr(t > 1 ? '{0} to-dos' : '{0} to-do', t)]
           .filter(Boolean)
           .join(', '),
-      ) + (w ? ' · ' + w : ''),
+      ) +
+        (w ? ' · ' + w : '') +
+        (odd.length
+          ? '. ' +
+            tr(
+              'Not sure when: “{0}”. It went to Thoughts as you wrote it.',
+              odd[0] + (odd.length > 1 ? ' +' + (odd.length - 1) : ''),
+            )
+          : ''),
     );
   },
   wat(n) {

@@ -12,7 +12,7 @@ ADHD-barát élettervező 2027-re, Windowsra: kártyás vezérlőpult, magyarul,
 ## Mit tud
 
 - **Most csak ez az egy:** egyszerre egy feladat, az első apró lépéssel és egy fogyó időzítővel.
-- **Brain dump:** soronként egy gondolat, magyarul, angolul vagy németül. A `fogorvos jövő kedden fél 5-kor`, a `tea 20 perc múlva`, a `2027.01.12 10:00 szerelő` és az `edzés minden második hétfő 18:30` a helyére kerül. Amit nem ért biztosan, azt nem találgatja, hanem változtatás nélkül a gondolatokhoz teszi.
+- **Brain dump:** soronként egy gondolat, magyarul, angolul vagy németül. A `fogorvos jövő kedden fél 5-kor`, a `tea 20 perc múlva`, a `2027.01.12 10:00 szerelő` az `edzés minden második hétfő 18:30` és a `megbeszélés holnap 10:00-12:00` a helyére kerül. Amit nem ért biztosan, azt nem találgatja, hanem változtatás nélkül a gondolatokhoz teszi.
 - **Semmi nem vész el:** gépelés közben is ment, és a félbehagyott űrlapot újraindítás után is visszahozza.
 - **Lemerültem:** rossz napon szinte mindent elrejt.
 - **Mai nap:** idővonal, víz, alvás, mozgás, szokások, olvasás, hangulat, számlák.
@@ -26,6 +26,7 @@ ADHD-barát élettervező 2027-re, Windowsra: kártyás vezérlőpult, magyarul,
 - **Témák:** nyolc kész téma, vagy saját színek. A szövegek színe magától igazodik, hogy minden olvasható maradjon.
 - **Ismétlődő programok:** `minden hétfő szerda péntek 18:00 edzés` egyetlen program több nappal, és egy-egy alkalom külön is törölhető.
 - **Frissítések:** szól, ha megjelent egy új verzió. Letölteni és telepíteni csak gombnyomásra fog, az adataid megmaradnak.
+- **Keresés mindenben:** a teendők lépéseiben és a mind mapek buborékaiban is, ékezet nélkül is.
 - **Nagyítás:** Ctrl és + vagy −, illetve Ctrl és egérgörgő.
 - **Mappák kinézete:** jobb kattintás egy mappára oldalt. Tíz kész minta, saját két szín, emoji, fotó és név; a forma mappa, kör, négyzet vagy szív.
 
