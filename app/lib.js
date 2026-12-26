@@ -307,6 +307,14 @@
         return n;
       },
     );
+    // "1/2 5-kor" can be half past four, or half of something at five
+    if (
+      new RegExp(
+        '(?<![\\p{L}\\d/])(?:[13]/4|1/2|[½¼¾]) ?\\d{1,2}(?:-?kor|-?r[ae]| ?órakor| ?órára| uhr|(?=\\s*$))' + Z,
+        'iu',
+      ).test(s)
+    )
+      return fail();
     // "8 és 10 között": the same as from 8 to 10
     const DAYS = 'holnapután|holnap|ma|today|tomorrow|tonight|heute|morgen|übermorgen',
       CLOCK = '(\\d{1,2}(?::[0-5]\\d)?)';

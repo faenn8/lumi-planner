@@ -172,6 +172,20 @@ test('Hungarian clock words', () => {
   p('lunch quarter to 1pm', { time: '12:45' });
   p('Zug um 5 Uhr', { time: '05:00' });
 });
+test('a fraction right before an hour is not guessed', () => {
+  for (const l of [
+    'kedden 1/2 5-kor fodrász',
+    'holnap 3/4 8-kor busz',
+    'holnap 1/4 9-re orvos',
+    'kedden ½ 5-kor fodrász',
+    'kedden ¾ ötkor fodrász',
+    'fodrász holnap 1/2 5',
+    'minden nap 1/2 8-kor és 20:00-kor gyógyszer',
+  ])
+    p(l, { text: l, day: '', time: '', rep: '', unsure: true });
+  p('1/2 kg liszt holnap 5-kor', { text: '1/2 kg liszt', day: '2026-12-26', time: '17:00' });
+  p('gyógyszer 1/2 szem holnap 8:00', { text: 'gyógyszer 1/2 szem', time: '08:00' });
+});
 test('"every" only counts right before the day', () => {
   p('minden számlát pénteken befizetni', { text: 'minden számlát befizetni', day: base, rep: '' });
   p('pay every bill on friday', { rep: '', day: base });
