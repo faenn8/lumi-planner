@@ -197,6 +197,7 @@
     ['szombatonként', 'saturdays', 'samstags'],
     ['vasárnaponként', 'sundays', 'sonntags'],
   ];
+  const HOURS = 'egy|kettő|három|négy|öt|hat|hét|nyolc|kilenc|tíz|tizenegy|tizenkettő'.split('|');
   const PARTS = {
     reggelenként: 'reggel',
     reggelente: 'reggel',
@@ -281,6 +282,15 @@
     );
     s = s.replace(re(Object.keys(PARTS).join('|')), x => 'minden ' + PARTS[x.toLowerCase()]);
 
+    // "nyolckor", "fél tízkor", "hét órakor". On its own, "egykor" means "once".
+    s = s.replace(
+      re(
+        '(' +
+          HOURS.slice(1).join('|') +
+          ')(?:kor| ?órakor)|(?<=(?:délután|hajnali|éjjel|fél|negyed|háromnegyed) )(egy)(?:kor| ?órakor)|(egy) ?órakor',
+      ),
+      (_, x, y, z) => HOURS.indexOf((x || y || z).toLowerCase()) + 1 + '-kor',
+    );
     s = s.replace(re('elsején|elsejére|elsejéig|elseje'), '1-jén');
 
     // counted from now
@@ -386,7 +396,7 @@
           new RegExp('(?= (?:(?:at |um )?\\d{1,2}(?::\\d\\d(?! ?[ap]m)| uhr)|at \\d{1,2} ))', 'iu'),
           ' ' + m[1].toLowerCase().replace('morgen', 'morgens'),
         );
-    } else if (cut(re('(?:minden )?hétköznap(?:onként|okon)?|(?:every |on )?weekdays?|werktags'))) {
+    } else if (cut(re('(?:minden )?(?:hétköznap|munkanap)(?:onként|okon)?|(?:every |on )?weekdays?|werktags'))) {
       rep = 'w';
       days = [0, 1, 2, 3, 4];
     } else if (
@@ -395,7 +405,8 @@
       rep = 'w';
       days = [5, 6];
     } else if (cut(re('hetente|hetenként|minden héten|every week|weekly|jede woche|wöchentlich'))) rep = 'w';
-    else if (cut(re('havonta|havonként|minden hónap(?:ban)?|every month|monthly|jeden monat|monatlich'))) rep = 'm';
+    else if (cut(re('havonta|havonként|minden hó(?:nap)?(?:ban)?|every month|monthly|jeden monat|monatlich')))
+      rep = 'm';
     else if (cut(re('évente|évenként|minden év(?:ben)?|every year|yearly|annually|jedes jahr|jährlich'))) rep = 'y';
     const nextMonth = !!s.match(re('jövő hónap(?:ban)?|next month|nächsten monat'));
     if (
@@ -541,7 +552,7 @@
     if (!day)
       for (const [x, n] of [
         ['holnaputánra|holnapután|day after tomorrow|übermorgen', 2],
-        ['holnapra|holnap|tomorrow|morgen', 1],
+        ['holnapra|holnapig|holnap|tomorrow|morgen', 1],
         ['today|tonight|mára|ma|heute', 0],
       ])
         if (cut(re(x))) {

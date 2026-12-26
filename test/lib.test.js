@@ -344,3 +344,25 @@ test('small slips', () => {
   same('tegnap 10:00 fogorvos');
   q('amit tegnap olvastam', { text: 'amit tegnap olvastam', unsure: false });
 });
+test('hours written as words', () => {
+  q('nyolckor vacsora', { text: 'vacsora', time: '20:00' });
+  q('délután háromkor edzés', { text: 'edzés', time: '15:00' });
+  q('holnap fél tízkor kávé', { text: 'kávé', day: '2026-12-27', time: '09:30' });
+  q('pénteken ötkor sör', { text: 'sör', day: '2027-01-01', time: '17:00' });
+  q('holnap tizenegy órakor fodrász', { text: 'fodrász', time: '11:00' });
+  q('holnap délután egykor ebéd', { text: 'ebéd', time: '13:00' });
+  q('minden este tízkor lefekvés', { text: 'lefekvés', rep: 'd', time: '22:00' });
+  q('ahol egykor laktunk', { text: 'ahol egykor laktunk', time: '' });
+});
+test('working days, "minden hó" and "holnapig"', () => {
+  q('minden munkanap 9:00 standup', {
+    text: 'standup',
+    rep: 'w',
+    days: ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01'],
+  });
+  q('munkanapokon 9:00 standup', { text: 'standup', rep: 'w' });
+  q('hétköznaponként 9:00 standup', { text: 'standup', rep: 'w' });
+  q('minden hó 10-én internet', { text: 'internet', day: '2027-01-10', rep: 'm' });
+  q('holnapig leadni', { text: 'leadni', day: '2026-12-27' });
+  q('munkanapló', { text: 'munkanapló', rep: '' });
+});
