@@ -32,6 +32,7 @@ const hit = (h, f) => {
     ? `<li>${btn('bub', h.id + '|' + (n ? n.i : 'r'), h.text, 'nm')}${n ? `<span class="sm">${esc(n.t)}</span>` : ''}${kind}</li>`
     : li(h, kind);
 };
+const dec = n => (+n).toLocaleString(loc()); // 7,5 in Hungarian and German
 const list = (a, f, empty) => (a.length ? `<ul>${a.map(f).join('')}</ul>` : `<p class="dim">${empty}</p>`);
 const card = (h, body, b = '', c = '') =>
   `<section class="card ${c}"><div class="row sb"><h2>${h}</h2><div class="row">${b}</div></div>${body}</section>`;
@@ -75,7 +76,7 @@ const li7 = (h, d) => {
 const sinceLi = x => {
   const n = Math.max(0, diff(x.day, today())),
     b = Math.max(+x.best || 0, n);
-  return `<li><span class="num n" style="font-size:36px;width:52px">${n}</span><span class="grow">${btn('edit', x.id, x.text, 'nm')}<span class="sm dim" style="display:block">${tr(b === 1 ? 'Best so far: {0} day' : 'Best so far: {0} days', b)}</span></span>${btn('slip', x.id, tr('Start again'))}</li>`;
+  return `<li><span class="num n" style="font-size:36px;min-width:52px">${n}</span><span class="grow">${btn('edit', x.id, x.text, 'nm')}<span class="sm dim" style="display:block">${tr(b === 1 ? 'Best so far: {0} day' : 'Best so far: {0} days', b)}</span></span>${btn('slip', x.id, tr('Start again'))}</li>`;
 };
 const folders = () => {
   const o = set_().off;
@@ -204,7 +205,7 @@ const V = {
   ${focus}${card(tr('Today’s plan'), planned + `<form id="quick" class="row" style="flex-wrap:nowrap"><input id="quickT" aria-label="${tr('Add to this day')}" placeholder="${tr('lunch with Sam 1pm')}" autocomplete="off" maxlength="300"><button>${tr('Add')}</button></form>`, btn('new', 'event|' + cur, tr('More options'), 'txt sm'), 's5 tall')}
   ${card(tr('Top three'), list(top, t => tickLi(t, `<span class="sm dim">${mins(+t.min || 15)}</span>`), tr('Nothing planned. That can be on purpose.')) + (rest.length ? `<details id="xr"><summary>${tr('{0} more, only if there’s fuel left', rest.length)}</summary><ul>${rest.map(t => tickLi(t, btn('toDay', t.id + '|' + add(cur, 1), tr('Next day')))).join('')}</ul></details>` : '') + (sum ? `<p class="sm">${tr('You guessed {0}. Leave about {1}.', mins(sum), mins(Math.ceil((sum * 1.5) / 5) * 5))}</p>` : '') + (did.length ? `<details id="xd"><summary>${tr('{0} done', did.length)}</summary><ul>${did.map(t => tickLi(t)).join('')}</ul></details>` : ''), btn('new', 'task|' + cur, tr('Add')), 's7')}
   ${card(tr('Habits'), H.length ? `<ul>${H.map(h => `<li class="${D.h.includes(h.id) ? 'done' : ''}"><input type="checkbox" data-a="hab" data-id="${h.id}|${cur}" ${D.h.includes(h.id) ? 'checked' : ''} aria-label="${esc(h.text)}">${btn('edit', h.id, h.text, 'nm')}${li7(h, cur)}</li>`).join('')}</ul>` : `<p class="dim">${tr('Start with one. A missed day never resets anything.')}</p>`, btn('new', 'habit', tr('Add')), 's5')}
-  ${card(tr('Sleep'), `<div class="row sb"><span class="num n">${D.sleep || '–'}<small> ${tr('h')}</small></span><div class="row"><button data-a="slp" data-id="-0.5" aria-label="${tr('Half an hour less')}">−</button><button class="go" data-a="slp" data-id="0.5" aria-label="${tr('Half an hour more')}">+</button></div></div><div class="slp" role="img" aria-label="${tr('Sleep in the last seven days')}">${sl.map(x => `<div class="${x.day === cur ? 'is' : ''}"><i style="height:${Math.min(50, (+x.sleep || 0) * 4.6)}px"></i>${fmt(x.day, { weekday: 'narrow' })}</div>`).join('')}</div>${avg.length > 1 ? `<p class="sm dim">${tr('Average {0} h', (avg.reduce((a, x) => a + +x.sleep, 0) / avg.length).toLocaleString(loc(), { maximumFractionDigits: 1 }))}</p>` : ''}`)}
+  ${card(tr('Sleep'), `<div class="row sb"><span class="num n">${+D.sleep ? dec(D.sleep) : '–'}<small> ${tr('h')}</small></span><div class="row"><button data-a="slp" data-id="-0.5" aria-label="${tr('Half an hour less')}">−</button><button class="go" data-a="slp" data-id="0.5" aria-label="${tr('Half an hour more')}">+</button></div></div><div class="slp" role="img" aria-label="${tr('Sleep in the last seven days')}">${sl.map(x => `<div class="${x.day === cur ? 'is' : ''}"><i style="height:${Math.min(50, (+x.sleep || 0) * 4.6)}px"></i>${fmt(x.day, { weekday: 'narrow' })}</div>`).join('')}</div>${avg.length > 1 ? `<p class="sm dim">${tr('Average {0} h', (avg.reduce((a, x) => a + +x.sleep, 0) / avg.length).toLocaleString(loc(), { maximumFractionDigits: 1 }))}</p>` : ''}`)}
   ${card(tr('Move'), `<div class="row" style="flex-wrap:nowrap;gap:14px"><div class="ring" style="--v:${Math.min(100, (D.move / st.move) * 100)}"><span class="num">${D.move}<small>${tr('min')}</small></span></div><div class="row"><button class="go" data-a="mov" data-id="10">+10</button><button data-a="mov" data-id="5">+5</button><button data-a="mov" data-id="-5">−5</button></div></div>`, '', 's3')}
   ${card(tr('Check-in'), `<div class="row" role="group" aria-label="${tr('Mood')}">${MOODS.map(m => btn('mood', m + '|' + cur, tr(m), '', `aria-pressed="${D.mood === m}"`)).join('')}</div><input id="gd" data-f="day-${cur}|good" value="${esc(D.good)}" aria-label="${tr('One line about today')}" placeholder="${tr('One line worth remembering')}" maxlength="300">`, '', 's5 pinkc')}
   ${card(tr('Reading'), bk ? `${btn('edit', bk.id, bk.text, 'nm')}<div class="row sb"><span class="num n">${+bk.at || 0}<small>${+bk.pages ? ' / ' + +bk.pages : ' ' + tr('pages')}</small></span><div class="row"><button data-a="pg" data-id="${bk.id}|1">+1</button><button class="go" data-a="pg" data-id="${bk.id}|5">+5</button></div></div>${+bk.pages ? bar(bk.at || 0, bk.pages) : ''}` : `<p class="dim">${tr('No book on the go.')}</p>`, bk ? '' : btn('new', 'book||reading', tr('Add')), 's7')}
@@ -776,7 +777,7 @@ const V = {
         `<ul>${[0, 1, 2, 3, 4, 5, 6]
           .map(i => {
             const x = dd(add(M, i));
-            return `<li><strong style="width:46px">${fmt(x.day, { weekday: 'short' })}</strong><span class="grow">${esc(x.good || '')}</span><span class="sm">${[x.mood && tr(x.mood), x.sleep ? tr('{0} h sleep', x.sleep) : '', x.water ? tr('{0} glasses', x.water) : '', x.move ? tr('{0} min moving', x.move) : ''].filter(Boolean).join(', ')}</span></li>`;
+            return `<li><strong style="width:46px">${fmt(x.day, { weekday: 'short' })}</strong><span class="grow">${esc(x.good || '')}</span><span class="sm">${[x.mood && tr(x.mood), x.sleep ? tr('{0} h sleep', dec(x.sleep)) : '', x.water ? tr('{0} glasses', x.water) : '', x.move ? tr('{0} min moving', x.move) : ''].filter(Boolean).join(', ')}</span></li>`;
           })
           .join('')}</ul>`,
       )}`

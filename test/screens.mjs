@@ -37,6 +37,16 @@ const seed = {
 fs.writeFileSync(path.join(data, 'prefs.json'), '{"lang":"en"}');
 fs.writeFileSync(path.join(data, 'planner.json'), JSON.stringify(seed));
 let app, page;
+const middle = async q => {
+  const b = await page.locator(q).first().boundingBox();
+  return [b.x + b.width / 2, b.y + b.height / 2];
+};
+const add_ = async (k, o) => {
+  await page.evaluate(k => A.new(k), k);
+  for (const f in o) await page.fill('#f_' + f, o[f]);
+  await page.click('#dlg .go');
+  await settled(async () => eq(await page.locator('#dlgF > *').count(), 0));
+};
 const go = id => page.click(`#side [data-id="${id}"]`),
   bounds = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBounds());
 try {
@@ -97,6 +107,103 @@ try {
   );
   [app, page] = await open();
   ok((await bounds()).x < 20000);
+  // a double click is one click: not two payments, not two things let go
+  for (const [k, o] of [
+    ['bill', { text: 'Weekly box', amount: '5', day: T }],
+    ['task', { text: 'Old one', day: '2026-01-02' }],
+    ['task', { text: 'Old two', day: '2026-01-02' }],
+    ['task', { text: 'Old three', day: '2026-01-02' }],
+  ])
+    await add_(k, o);
+  await go('today');
+  await page.locator('li:has-text("Weekly box") [data-a=paid]').first().dblclick({ delay: 20 });
+  await page.waitForTimeout(400);
+  eq(kinds('money').length, 1);
+  await page.locator('[data-a=drop]').first().click();
+  await page.waitForTimeout(700);
+  await page.mouse.dblclick(...(await middle('[data-a=drop]')), { delay: 90 });
+  await page.waitForTimeout(400);
+  eq(kinds('task').filter(t => t.text.startsWith('Old')).length, 1);
+  // the plus buttons do count every press
+  const glasses = () => page.locator('.n').first().textContent().then(parseFloat);
+  const before = await glasses();
+  await page.locator('[data-a=wat][data-id="1"]').dblclick({ delay: 90 });
+  await settled(async () => eq(await glasses(), before + 2));
+  // half hours are written the way the language writes them
+  await page.evaluate(() => A.lang('hu'));
+  await go('today');
+  await page.click('[data-a=slp][data-id="0.5"]');
+  await page.click('[data-a=slp][data-id="0.5"]');
+  await page.waitForSelector('.n >> text=7,5');
+  await go('health');
+  await page.waitForSelector('#view li >> text=7,5 óra');
+  await page.evaluate(() => A.lang('en'));
+  // the smallest window
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(940, 600));
+  // long words and long names stay inside their cards
+  const LONG = 'Megszentségteleníthetetlenségeskedéseitekért';
+  await page.click('#side [data-id=today]');
+  for (const [k, o] of [
+    ['habit', { text: LONG }],
+    ['habit', { text: 'a habit with a very long name that needs quite a few lines to fit in there' }],
+    ['since', { text: 'No takeaway', day: '2020-01-01' }],
+    ['journal', { text: 'Page', day: T, note: LONG + LONG + LONG }],
+    ['bill', { text: 'Subscription to the newspaper', amount: '4990', day: T }],
+    ['routine', { text: 'Morning', steps: LONG + LONG }],
+  ])
+    await add_(k, o);
+  const spills = () =>
+    page.evaluate(() => {
+      const L = [];
+      if (document.documentElement.scrollWidth > innerWidth) L.push('the page is wider than the window');
+      for (const e of document.querySelectorAll('#view *')) {
+        if (e.closest('svg') || !e.clientWidth) continue;
+        const c = getComputedStyle(e);
+        if (e.scrollWidth > e.clientWidth + 1 && c.overflow === 'visible' && !c.display.startsWith('inline'))
+          L.push(e.tagName + ' ' + e.className + ': ' + e.textContent.slice(0, 40));
+      }
+      for (const e of document.querySelectorAll('#view button.nm'))
+        if (e.clientWidth && e.clientWidth < 70 && e.textContent.length > 12) L.push('squeezed: ' + e.textContent);
+      for (const e of document.querySelectorAll('.hab .e')) {
+        const a = e.getBoundingClientRect(),
+          b = e.previousElementSibling.getBoundingClientRect();
+        if (a.bottom > b.bottom + 1) L.push('Edit is below its habit');
+      }
+      return L;
+    });
+  for (const p of ['today', 'week', 'calendar', 'habits', 'routines', 'money', 'personal']) {
+    await go(p);
+    if (p === 'personal') await page.click('[data-a=sub][data-id=j]');
+    eq([p, await spills()], [p, []]);
+  }
+  // a sum stays on one line, however long
+  await page.evaluate(() => A.new('money'));
+  await page.fill('#f_text', 'Flat');
+  await page.fill('#f_amount', '12345678.25');
+  await page.fill('#f_day', T);
+  await page.click('#dlg .go');
+  await go('money');
+  await settled(async () => assert.match(await page.locator('.tile strong').nth(1).textContent(), /12.345.683/));
+  eq(
+    await page
+      .locator('.tile strong')
+      .evaluateAll(L => L.map(e => Math.round(e.clientHeight / parseFloat(getComputedStyle(e).lineHeight)))),
+    [1, 1, 1],
+  );
+  // a save that did not work is tried again without a click
+  await app.evaluate(({ ipcMain }) => {
+    const L = ipcMain._invokeHandlers,
+      real = L.get('save');
+    L.set('save', () => {
+      L.set('save', real);
+      throw new Error('disk');
+    });
+  });
+  await page.fill('#capText', 'saved a little later');
+  await page.press('#capText', 'Enter');
+  await page.waitForSelector('#note >> text=could not be saved');
+  await settled(() => ok(kinds('task').some(t => t.text === 'saved a little later')));
+  await page.waitForSelector('#note', { state: 'hidden' });
   // the last evening of the year, with Lumi left open
   await page.clock.install({ time: new Date(2026, 11, 31, 23, 58, 30) });
   await page.reload();

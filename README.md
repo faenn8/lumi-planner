@@ -48,6 +48,7 @@ npm test         # dátum- és szövegértelmező tesztek
 npm run smoke    # a valódi ablak végigkattintása, ideiglenes adatokkal
 npm run features # a második kör: ismétlődések, mentés fotókkal, nagyítás, új telefonos kód
 npm run updates  # a harmadik kör: új verzió jelzése, letöltése és telepítése, ál-GitHubbal
+npm run screens  # a negyedik kör: szám a napról, új hónap, keresés, ablakméret, hosszú szövegek
 npm run dist     # telepítő a dist mappába
 ```
 
@@ -57,6 +58,7 @@ Egy `v1.0.1` formájú címke feltöltése automatikusan új kiadást készít.
 |---|---|
 | `phone.js` | emlékeztetők küldése a telefonra |
 | `update.js` | az új verziók figyelése és letöltése |
+| `files.js` | a fájlok biztonságos olvasása és írása |
 | `zip.js` | a mentésfájl: planner és fotók egy zipben |
 | `main.js`, `preload.js` | ablak, fájlok, értesítések |
 | `app/` | a felület; `lib.js` a dátumlogika, `lang.js` a szövegek minden nyelven, `theme.js` a témák, `check.js` az adatok ellenőrzése |

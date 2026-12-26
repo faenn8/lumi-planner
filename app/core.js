@@ -355,6 +355,7 @@ function say(t, b) {
     $('note').append(e);
   }
 }
+let retryT;
 async function save() {
   // one write at a time; the newest state always wins
   if (saving) {
@@ -373,6 +374,8 @@ async function save() {
     } catch {
       failed = true;
       say(tr('Your last changes could not be saved to disk.'), ['retry', tr('Try again')]);
+      clearTimeout(retryT);
+      retryT = setTimeout(() => failed && save(), 5000); // also by itself, in case nobody is looking
     }
   } while (again);
   saving = false;

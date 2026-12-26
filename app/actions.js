@@ -602,9 +602,24 @@ const A = {
     drawT(true);
   },
 };
+const ABOUT = new Set('tick step gstep gtoday rstep paid pg bdone stage toDay some slip map'.split(' ')), // about one saved thing
+  ONCE = new Set(
+    'tick step gtoday paid bdone stage toDay some drop slip oldIn pick sortIt nodeDo nodeDel delEd delOne starter capToday'.split(
+      ' ',
+    ),
+  );
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]');
-  if (b && ready) A[b.dataset.a](b.dataset.id);
+  if (!b || !ready) return;
+  const a = b.dataset.a,
+    id = b.dataset.id;
+  // The second half of a double click would pay twice, or hit the next line that has just moved up.
+  if (e.detail > 1 && ONCE.has(a)) return e.preventDefault();
+  if (ABOUT.has(a) && !S.has(id.split('|')[0])) {
+    e.preventDefault();
+    return render(true); // already gone, the page was a moment behind
+  }
+  A[a](id);
 });
 document.addEventListener('submit', e => {
   if (e.target.id === 'cap') {

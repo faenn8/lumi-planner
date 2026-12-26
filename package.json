@@ -9,7 +9,7 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/lib.test.js test/phone.test.js test/theme.test.js test/lang.test.js test/check.test.js test/zip.test.js test/update.test.js",
+    "test": "node --test test/lib.test.js test/phone.test.js test/theme.test.js test/lang.test.js test/check.test.js test/zip.test.js test/update.test.js test/files.test.js",
     "smoke": "node test/smoke.mjs",
     "features": "node test/features.mjs",
     "updates": "node test/update.mjs",
@@ -24,6 +24,7 @@
       "preload.js",
       "phone.js",
       "zip.js",
+      "files.js",
       "update.js",
       "app/**/*",
       "build/icon.png"

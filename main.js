@@ -33,6 +33,7 @@ const OLD = process.env.LUMI_DATA ? process.env.LUMI_OLD : path.join(app.getPath
 const { create: createPhone, newTopic } = require('./phone'),
   { create: createUpdater } = require('./update'),
   { pack, unpack } = require('./zip'),
+  { readJson, writeJson } = require('./files'),
   lang = require('./app/lang.js'),
   { tr } = lang,
   { isHex } = require('./app/theme.js');
@@ -51,18 +52,6 @@ if (!app.requestSingleInstanceLock()) app.quit();
 app.setAppUserModelId('app.pinknight.planner');
 
 /* ---------- files ---------- */
-const readJson = f => JSON.parse(fs.readFileSync(f, 'utf8'));
-function writeJson(f, data) {
-  const t = f + '.tmp';
-  const h = fs.openSync(t, 'w');
-  try {
-    fs.writeFileSync(h, JSON.stringify(data));
-    fs.fsyncSync(h);
-  } finally {
-    fs.closeSync(h);
-  }
-  fs.renameSync(t, f);
-} // never leaves a half-written file
 if (OLD && !fs.existsSync(FILE) && fs.existsSync(path.join(OLD, 'planner.json')))
   try {
     // bring the data along once; the old folder is left as it was
