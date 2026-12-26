@@ -88,6 +88,15 @@ function caughtUp(was, now) {
     });
   if (L.length) api.notify(tr('Meanwhile, this was on'), L.map(e => `${e.text} (${e.time})`).join(', '));
 }
+// It was time to get ready during the sleep, and the thing itself is still ahead: that is worth saying late.
+// In the last ten minutes the usual reminder does it.
+const lateReady = (was, now) =>
+  upcoming(dates(), new Date(was), (now - was) / 36e5, tr).filter(r => {
+    const [, d, t, kind] = r.key.split('|'),
+      at = dt(d);
+    at.setHours(...t.split(':'));
+    return kind === 'ready' && at - now > 6e5;
+  });
 const rung = new Set(ls.get('lumi-rung') || []);
 let last = ls.get('lumi-last') || 0; // when the reminders were looked at, also before the computer was switched off
 function remind() {
@@ -96,8 +105,11 @@ function remind() {
     was = last;
   ls.set('lumi-last', (last = +now));
   if (!set_().ring) return;
-  if (was && now - was > 3e5) caughtUp(was, now);
-  const L = reminders(dates(), now, tr).filter(r => !dd(r.key.split('|')[1]).ev.includes(r.key.split('|')[0]));
+  const slept = was && now - was > 3e5;
+  if (slept) caughtUp(was, now);
+  const L = [...(slept ? lateReady(was, now) : []), ...reminders(dates(), now, tr)].filter(
+    r => !dd(r.key.split('|')[1]).ev.includes(r.key.split('|')[0]),
+  );
   if (now.getHours() >= 9)
     for (const b of due().filter(b => b.day === today()))
       L.push({ key: b.id + '|' + b.day + '|bill', title: tr('{0} is due today', b.text), body: cash(b.amount) });

@@ -209,6 +209,25 @@ try {
   await settled(() => eq(kinds('task').filter(t => t.text === 'only one of me').length, 1));
   eq(await held_('only one of me'), 1);
 
+  // asleep when it was time to get ready: said once on waking, while there is still time for it
+  const wake = async (...t) => {
+    await page.clock.pauseAt(new Date(2027, 2, ...t));
+    await page.clock.runFor(61000);
+    return (await rang()).filter(x => !/^Meanwhile/.test(x[0])).map(x => x.join(': '));
+  };
+  await wake(12, 12, 0);
+  await page.evaluate(() => {
+    const e = (id, text, time, prep) => [
+      id,
+      { k: 'event', text, day: today(), time, prep, rep: '', at0: 1, done: false },
+    ];
+    put([e('event-g1', 'Doctor', '14:00', 60), e('event-g2', 'Gym', '14:05', 60), e('event-g3', 'Call', '13:27', 60)]);
+    A.evt('event-g2');
+  });
+  eq(await wake(12, 13, 20), ['Doctor: Start getting ready now. It is at 14:00.', 'Call: At 13:27. Starting soon.']);
+  await page.clock.runFor(180000);
+  eq(await rang(), []);
+
   // every text can be read, in dark and light looks, on every page
   await page.evaluate(() => {
     const d = today();
