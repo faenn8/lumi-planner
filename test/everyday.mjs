@@ -73,6 +73,9 @@ try {
   };
   await bill({ text: 'Fridge, big' });
   await settled(() => eq([file()['bill-1'].text, file()['bill-1'].done], ['Fridge, big', true]));
+  await bill({ day: '2027-04-01' });
+  await settled(() => eq([file()['bill-1'].done, file()['bill-1'].doneDay], [false, '']));
+  await page.evaluate(() => put([['bill-1', { ...S.get('bill-1'), done: true, doneDay: '2027-03-10' }]]));
   await bill({ day: '2027-04-15', rep: 'm' });
   await settled(() => eq([file()['bill-1'].done, file()['bill-1'].doneDay], [false, '']));
 
@@ -100,6 +103,9 @@ try {
   await page.focus('#view [data-a=toDay][data-id^="task-1"]');
   await page.keyboard.press('Enter');
   await settled(async () => eq(await has(), ['toDay', 'task-2|2027-03-10']));
+  await page.focus('#view [data-a=toDay][data-id^="task-3"]');
+  await page.keyboard.press('Enter');
+  await settled(async () => eq(await has(), ['toDay', 'task-4|2027-03-10'])); // not back at the top
   await page.focus('#view [data-a=drop]');
   await page.keyboard.down('Enter');
   await page.keyboard.down('Enter');
@@ -154,6 +160,9 @@ try {
   eq(L.length, 1);
   assert.match(L[0][1], /Pills \(08:00\), Lunch \(11:00\)/);
   await page.clock.runFor(180000);
+  eq(await rang(), []);
+  await page.clock.fastForward(36e5); // another nap, with nothing on: not a word about the morning
+  await page.clock.runFor(61000);
   eq(await rang(), []);
 
   // every text can be read, in dark and light looks, on every page
