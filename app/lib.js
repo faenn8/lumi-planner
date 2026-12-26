@@ -46,10 +46,10 @@
   const WD = [
     ['mon', 'montag', 'monday', 'hétfő', 'hétfőn'],
     ['tue', 'dienstag', 'tues', 'tuesday', 'kedd', 'kedden'],
-    ['wed', 'mittwoch', 'wednesday', 'szerda', 'szerdán'],
-    ['thu', 'donnerstag', 'thur', 'thurs', 'thursday', 'csütörtök', 'csütörtökön'],
-    ['fri', 'freitag', 'friday', 'péntek', 'pénteken'],
-    ['sat', 'samstag', 'saturday', 'szombat', 'szombaton'],
+    ['wed', 'sze', 'szer', 'mittwoch', 'wednesday', 'szerda', 'szerdán'],
+    ['thu', 'csüt', 'donnerstag', 'thur', 'thurs', 'thursday', 'csütörtök', 'csütörtökön'],
+    ['fri', 'pén', 'pént', 'freitag', 'friday', 'péntek', 'pénteken'],
+    ['sat', 'szo', 'szomb', 'samstag', 'saturday', 'szombat', 'szombaton'],
     ['sun', 'sonntag', 'sunday', 'vasárnap'],
   ];
   const MO = [
@@ -212,7 +212,7 @@
   // a number like 2:15 next to one of these is how long something takes, not when it starts
   const LONG =
     'hossz[úa]\\p{L}*|óra hossz\\p{L}*|órás|perces|percig|óráig|long|lang|hours?|hrs?|stunden|minutes?|minuten|mins?';
-  function parse(line, base, now = new Date(), dm = false) {
+  function parse(line, base, now = new Date(), dm = false, exact = false) {
     let s = ' ' + line.trim().replace(/\s+/g, ' ') + ' ',
       day = '',
       time = '',
@@ -254,7 +254,16 @@
       }
       return '';
     };
-    const fail = () => ({ text: line.trim(), day: '', time: '', rep: '', days: [], rel: false, unsure: true });
+    const fail = () => ({
+      text: line.trim(),
+      day: '',
+      time: '',
+      times: [''],
+      rep: '',
+      days: [],
+      rel: false,
+      unsure: true,
+    });
     const list = alt(FORMS),
       long = alt(FORMS.map(l => l.filter(w => w.length > 5 || /[^a-z]/.test(w) || w === 'kedd' || w === 'szerda')));
 
@@ -282,16 +291,52 @@
     );
     s = s.replace(re(Object.keys(PARTS).join('|')), x => 'minden ' + PARTS[x.toLowerCase()]);
 
+    s = s.replace(re('(tizen)?két órakor'), (_, x = '') => x + 'kettőkor');
+    s = s.replace(re('(csüt|sze|szer|szo|szomb|pén|pént)\\.'), '$1');
     // "nyolckor", "fél tízkor", "hét órakor". On its own, "egykor" means "once".
     s = s.replace(
       re(
         '(' +
           HOURS.slice(1).join('|') +
           ')(?:kor| ?órakor)|(?<=(?:délután|hajnali|éjjel|fél|negyed|háromnegyed) )(egy)(?:kor| ?órakor)|(egy) ?órakor',
+        'giu',
       ),
       (_, x, y, z) => HOURS.indexOf((x || y || z).toLowerCase()) + 1 + '-kor',
     );
-    s = s.replace(re('elsején|elsejére|elsejéig|elseje'), '1-jén');
+    // "8 és 10 között": the same as from 8 to 10
+    const DAYS = 'holnapután|holnap|ma|today|tomorrow|tonight|heute|morgen|übermorgen',
+      CLOCK = '(\\d{1,2}(?::[0-5]\\d)?)';
+    s = s.replace(
+      re(
+        CLOCK +
+          ' (?:és|and|und) ' +
+          CLOCK +
+          ' között|(?:between|zwischen) ' +
+          CLOCK +
+          ' (?:and|und) ' +
+          CLOCK +
+          '(?: uhr)?',
+      ),
+      (x, a, b, c, d) =>
+        ((a || c) + (b || d)).split(':').length > 2 || re(DAYS + '|' + list).test(s)
+          ? (a || c) + '-tól ' + (b || d) + '-ig'
+          : x,
+    );
+    // "8:00 és 20:00": the same thing several times a day. Each time is read on its own, and the rest has to agree.
+    const ONE =
+      '(?:(?:' +
+      DAYPART +
+      ') )?(?:at |um )?(?:(?:(?:fél|negyed|háromnegyed) )?\\d{1,2}(?:-?kor| ?órakor| uhr| ?[ap]m)|\\d{1,2}:[0-5]\\d(?:-?kor| uhr| ?[ap]m)?)';
+    if ((m = s.match(new RegExp(B + ONE + '(?:(?:, ?| (?:és|and|und|vagy|or|oder) )' + ONE + ')+' + Z, 'iu')))) {
+      if (/ (?:vagy|or|oder) /i.test(m[0])) return fail();
+      const L = m[0]
+        .match(new RegExp(ONE + Z, 'giu'))
+        .map(x => parse(s.slice(0, m.index) + ' ' + x + ' ' + s.slice(m.index + m[0].length), base, now, dm, true));
+      if (L.some(x => x.unsure || !x.time || x.day !== L[0].day || x.text !== L[0].text)) return fail();
+      const times = [...new Set(L.map(x => x.time))].sort();
+      return { ...L[0], time: times[0], times };
+    }
+    s = s.replace(re('elsejétől'), '1-től').replace(re('elsején|elsejére|elsejéig|elseje'), '1-jén');
 
     // counted from now
     if ((m = cut(REL[0]) || cut(REL[1]))) {
@@ -312,7 +357,7 @@
     }
 
     // dates in numbers come before times, or 2027.01.12 10:00 would lose its date
-    const SUF = '(?:-?(?:j?[aáeé]n|[rt][ea]|t[oóöő]l|ig))?',
+    const SUF = '(?:-j?[ae]|-?(?:j?[aáeé]n|[rt][ea]|t[oóöő]l|ig))?',
       END = '\\.?' + SUF + Z,
       since = x => (from = /\dt[oóöő]l$|\W-?t[oóöő]l$/iu.test(x.trim()));
     if ((m = s.match(new RegExp('(?<![\\d.])(20\\d\\d)([-./]) ?(\\d{1,2})\\2 ?(\\d{1,2})' + END, 'iu')))) {
@@ -431,7 +476,7 @@
     const set = (h, mi, part = '', said = false) => {
       const p = (part || '').toLowerCase(),
         night = /^(éjjel|night|nacht)/.test(p);
-      bare = said && !p && !/^0/.test(h) && !both;
+      bare = said && !p && !/^0/.test(h) && !both && !exact;
       h = +h;
       mi = +(mi || 0);
       if (p === 'tonight' && !day) {
@@ -448,8 +493,6 @@
       hm(h, mi);
     };
     // "16:30-17:30", "9-től 17-ig", "3-4pm", "von 9 bis 17 uhr": it starts at the first one, and the text keeps both
-    const DAYS = 'holnapután|holnap|ma|today|tomorrow|tonight|heute|morgen|übermorgen',
-      CLOCK = '(\\d{1,2}(?::[0-5]\\d)?)';
     m =
       !rel &&
       s.match(
@@ -625,7 +668,7 @@
         .replace(/^[\s,–-]+|[\s,–-]+$/g, '')
         .replace(/ (?:at|on|every|minden|jeden|um|am)$/i, ''),
       text = rest ? rest + (time ? both : '') : line.trim();
-    return { text, day, time, rep, days, rel, unsure: false };
+    return { text, day, time, times: [time], rep, days, rel, unsure: false };
   }
 
   const plainText = (s, ...a) => s.replace(/\{(\d)\}/g, (_, i) => a[i]); // the page passes its translator instead

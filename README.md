@@ -24,7 +24,7 @@ ADHD-barát élettervező 2027-re, Windowsra: kártyás vezérlőpult, magyarul,
 
   ![Gyors gondolat](docs/capture.png)
 - **Témák:** nyolc kész téma, vagy saját színek. A szövegek színe magától igazodik, hogy minden olvasható maradjon.
-- **Ismétlődő programok:** `minden hétfő szerda péntek 18:00 edzés` egyetlen program több nappal, és egy-egy alkalom külön is törölhető.
+- **Ismétlődő programok:** `minden hétfő szerda péntek 18:00 edzés` egyetlen program több nappal, és egy-egy alkalom külön is törölhető. A `minden nap 8:00 és 20:00 gyógyszer` naponta kétszer szól.
 - **Frissítések:** szól, ha megjelent egy új verzió. Letölteni és telepíteni csak gombnyomásra fog, az adataid megmaradnak.
 - **Keresés mindenben:** a teendők lépéseiben és a mind mapek buborékaiban is, ékezet nélkül is.
 - **Nagyítás:** Ctrl és + vagy −, illetve Ctrl és egérgörgő.

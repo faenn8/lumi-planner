@@ -370,3 +370,51 @@ test('working days, "minden hó" and "holnapig"', () => {
   q('holnapig leadni', { text: 'leadni', day: '2026-12-27' });
   q('munkanapló', { text: 'munkanapló', rep: '' });
 });
+test('several times in one line are several times', () => {
+  q('minden nap 8:00 és 20:00 gyógyszer', { text: 'gyógyszer', rep: 'd', time: '08:00', times: ['08:00', '20:00'] });
+  q('holnap 10-kor és 14-kor hívás', { text: 'hívás', day: '2026-12-27', times: ['10:00', '14:00'] });
+  q('vitamin 8:00, 14:00, 20:00', { text: 'vitamin', times: ['08:00', '14:00', '20:00'] });
+  q('minden nap reggel 8-kor és este 8-kor gyógyszer', { text: 'gyógyszer', rep: 'd', times: ['08:00', '20:00'] });
+  q('gyógyszer nyolckor és tízkor', { text: 'gyógyszer', times: ['08:00', '10:00'] });
+  q('pills every day 8am and 8pm', { text: 'pills', rep: 'd', times: ['08:00', '20:00'] });
+  q('Tablette jeden tag 8 uhr und 20 uhr', { text: 'Tablette', rep: 'd', times: ['08:00', '20:00'] });
+  q('edzés minden kedd és csütörtök 7:00 és 19:00', {
+    text: 'edzés',
+    rep: 'w',
+    times: ['07:00', '19:00'],
+    days: ['2026-12-29', '2026-12-31'],
+  });
+  q('edzés holnap 18:00', { times: ['18:00'] });
+  q('edzés holnap', { times: [''] });
+  same('sör holnap 5-kor vagy 6-kor');
+});
+test('short names of the days', () => {
+  q('csüt 18:00 edzés', { text: 'edzés', day: '2026-12-31', time: '18:00' });
+  q('csüt. 18:00 edzés', { text: 'edzés', day: '2026-12-31' });
+  q('sze 18:00 edzés', { text: 'edzés', day: '2026-12-30' });
+  q('edzés 18:00 pén.', { text: 'edzés', day: '2027-01-01' });
+  q('szo 10:00 piac', { text: 'piac', day: '2027-01-02' });
+  q('minden szo 10:00 piac', { text: 'piac', rep: 'w' });
+  q('gyógyszer vas', { text: 'gyógyszer vas', day: '' }); // iron
+});
+test('more endings and hours', () => {
+  q('holnap két órakor fodrász', { text: 'fodrász', time: '14:00' });
+  q('holnap tizenkét órakor ebéd', { text: 'ebéd', time: '12:00' });
+  q('március 5-e Kata szülinapja', { text: 'Kata szülinapja', day: '2027-03-05' });
+  q('január 1-je pihenés', { text: 'pihenés', day: '2027-01-01' });
+  same('január elsejétől diéta');
+  q('január elsejétől minden nap diéta', { text: 'diéta', day: '2027-01-01', rep: 'd' });
+});
+test('between two times is one stretch, not two times', () => {
+  q('holnap 8:00 és 10:00 között szerelő', {
+    text: 'szerelő (8:00–10:00)',
+    day: '2026-12-27',
+    time: '08:00',
+    times: ['08:00'],
+  });
+  q('holnap 8 és 10 között szerelő', { text: 'szerelő (8–10)', day: '2026-12-27', time: '08:00' });
+  q('holnap este 6 és 7 között hívni apát', { text: 'hívni apát (6–7)', time: '18:00' });
+  q('plumber tomorrow between 8:00 and 10:00', { text: 'plumber (8:00–10:00)', time: '08:00', times: ['08:00'] });
+  q('Handwerker morgen zwischen 8 und 10 uhr', { text: 'Handwerker (8–10)', time: '08:00' });
+  q('választani 5 és 10 között', { text: 'választani 5 és 10 között', day: '', time: '' });
+});

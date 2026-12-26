@@ -57,6 +57,30 @@ try {
   await page.fill('#dump', 'cleaning monday and wednesday');
   await page.click('[data-a=sortIt]');
   await settled(() => eq(kinds('task').filter(t => t.text === 'cleaning').length, 2));
+  // twice a day is two entries, and the message says both times
+  await page.fill('#dump', 'pills every day 7:10 and 19:10\nstretching every monday and friday 8:00 and 18:00');
+  await page.click('[data-a=sortIt]');
+  await page.waitForSelector('#toast >> text=pills: 07:10, 19:10');
+  await settled(() => {
+    const of = t =>
+      kinds('event')
+        .filter(e => e.text === t)
+        .map(e => [e.time, e.rep, e.wd]);
+    eq(of('pills'), [
+      ['07:10', 'd', undefined],
+      ['19:10', 'd', undefined],
+    ]);
+    eq(of('stretching'), [
+      ['08:00', 'w', [0, 4]],
+      ['18:00', 'w', [0, 4]],
+    ]);
+  });
+  await page.fill('#quickT', 'call Sam 9:00 and 21:00');
+  await page.press('#quickT', 'Enter');
+  await settled(() => eq(kinds('event').filter(e => e.text === 'call Sam').length, 2));
+  await page.evaluate(() =>
+    put([...S].filter(([, d]) => d.k === 'event' && d.text !== 'Name day').map(([id]) => [id, null])),
+  );
   // a line that could mean several days is not hidden behind "Sorted"
   await page.fill('#dump', 'milk\nmonday to friday 9:00 course');
   await page.click('[data-a=sortIt]');

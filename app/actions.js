@@ -27,32 +27,20 @@ const day = (d, f, m) => {
 };
 const read = (t, d) => parse(t, d, new Date(), lang.now() === 'de'),
   when = (d, t) => [(d !== today() || !t) && near(d), t].filter(Boolean).join(', ');
-const made = p =>
-  p.rep && p.days.length > 1
-    ? [
-        [
-          newId('event'),
-          {
-            k: 'event',
-            text: p.text,
-            day: p.day,
-            time: p.time,
-            prep: 0,
-            rep: p.rep,
-            wd: p.days.map(weekday).sort(),
-            at0: Date.now(),
-          },
-        ],
-      ]
-    : p.time || p.rep
-      ? p.days.map((d, i) => [
-          newId('event'),
-          { k: 'event', text: p.text, day: d, time: p.time, prep: 0, rep: p.rep, at0: Date.now() + i },
-        ])
-      : (p.days.length ? p.days : ['']).map((d, i) => [
-          newId('task'),
-          { k: 'task', text: p.text, day: d, min: 15, star: 0, steps: [], done: false, at0: Date.now() + i },
-        ]);
+const times = p => p.times.filter(Boolean).join(', ');
+const made = p => {
+  const at0 = Date.now(),
+    task = { k: 'task', text: p.text, min: 15, star: 0, steps: [], done: false },
+    event = { k: 'event', text: p.text, prep: 0, rep: p.rep },
+    days = p.days.length ? p.days : [''];
+  const L =
+    p.rep && p.days.length > 1 // one entry with several weekdays
+      ? p.times.map(time => ({ ...event, day: p.day, time, wd: p.days.map(weekday).sort() }))
+      : p.time || p.rep
+        ? days.flatMap(day => p.times.map(time => ({ ...event, day, time })))
+        : days.map(day => ({ ...task, day }));
+  return L.map((x, i) => [newId(x.k), { ...x, at0: at0 + i }]);
+};
 const A = {
   async zoom(z) {
     pref = await api.prefs({ zoom: Math.min(2, Math.max(0.6, Math.round(z * 10) / 10)) });
@@ -70,9 +58,9 @@ const A = {
       e = a.filter(x => x[1].k === 'event').length,
       t = a.length - e;
     clr('dump');
-    const w = [...new Map(a.filter(x => x[1].day).map(x => [x[1].text, x[1]])).values()]
+    const w = P.filter(p => p.day)
       .slice(0, 3)
-      .map(x => x.text + ': ' + when(x.day, x.time))
+      .map(p => p.text + ': ' + when(p.day, times(p)))
       .join(' · ');
     put(
       a,
@@ -646,7 +634,7 @@ document.addEventListener('submit', e => {
         ? put(made(p), tr('I’m not sure when you mean, so it went to Thoughts as you wrote it.'))
         : put(
             made(p).map(([i, d]) => [i, { ...d, day: d.day || cur }]),
-            p.time || p.day ? tr('Added for {0}', when(p.day || cur, p.time)) : tr('Added'),
+            p.time || p.day ? tr('Added for {0}', when(p.day || cur, times(p))) : tr('Added'),
           );
     }
   }
