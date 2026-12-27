@@ -163,9 +163,15 @@
     wochen: 10080,
     woche: 10080,
   };
-  const AMT = '(\\d+(?:[.,]\\d+)?|' + alt(Object.keys(NUM)) + ') ?(' + alt(Object.keys(UNIT)) + ')',
+  const COUNT = '(\\d+(?:[.,]\\d+)?|' + alt(Object.keys(NUM)) + ')',
+    count = x => NUM[x.toLowerCase()] ?? parseFloat(x.replace(',', '.')),
+    AMT = COUNT + ' ?(' + alt(Object.keys(UNIT)) + ')',
     TWO = AMT + '(?:,? (?:(?:és|and|und) )?' + AMT + ')?';
   const REL = [new RegExp(B + TWO + ' (?:múlva|mulva)' + Z, 'iu'), new RegExp(B + 'in ' + TWO + Z, 'iu')];
+  // "két és fél óra múlva", "10-15 perc múlva": only minutes and hours, a day is not picked for anyone
+  const SOON = '(?= ?(?:' + alt(Object.keys(UNIT).filter(x => UNIT[x] < 1440)) + ') (?:múlva|mulva)' + Z + ')',
+    HALF = new RegExp(B + COUNT + ' és fél' + SOON, 'iu'),
+    RANGE = new RegExp('(?<![\\p{L}\\d.,:/–-])' + COUNT + '[–-]' + COUNT + SOON, 'iu');
 
   /* "dentist tue 4pm", "edzés minden második hétfő 18:30", "2027.01.12 10:00 fogorvos", "jövő kedden fél 5-kor", "buy flowers".
    base is the day on screen, now is the real time. dm: 12.01. means 12 January (German) instead of 1 December.
@@ -363,7 +369,10 @@
     s = s.replace(re('elsejétől'), '1-től').replace(re('elsején|elsejére|elsejéig|elseje'), '1-jén');
 
     // counted from now
-    // "1/2 óra múlva", "két és fél óra múlva", "1-2 óra múlva": the last number alone would be the wrong wait
+    s = s
+      .replace(HALF, (x, a) => (Number.isInteger(count(a)) ? count(a) + 0.5 : x))
+      .replace(RANGE, (x, a, b) => Math.min(count(a), count(b))); // the earlier one, so it is never late
+    // "1/2 óra múlva", "egy vagy két óra múlva", "2-3 nap múlva": the last number alone would be the wrong wait
     if (
       new RegExp(
         B + '(?:\\d+|' + alt(Object.keys(NUM)) + ')(?:[/–-]| (?:és|vagy) )' + AMT + ' (?:múlva|mulva)' + Z,
@@ -372,10 +381,9 @@
     )
       return fail();
     if ((m = cut(REL[0]) || cut(REL[1]))) {
-      const n = x => NUM[x.toLowerCase()] ?? parseFloat(x.replace(',', '.')),
-        u = x => UNIT[x.toLowerCase()],
+      const u = x => UNIT[x.toLowerCase()],
         us = [u(m[2]), ...(m[4] ? [u(m[4])] : [])],
-        total = n(m[1]) * us[0] + (m[4] ? n(m[3]) * us[1] : 0);
+        total = count(m[1]) * us[0] + (m[4] ? count(m[3]) * us[1] : 0);
       if (!(total > 0 && total < 5e6)) return fail();
       if (us.every(x => x >= 1440)) {
         day = add(real, Math.round(total / 1440));

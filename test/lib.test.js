@@ -189,16 +189,32 @@ test('a fraction right before an hour is not guessed', () => {
 test('half of a longer wait is not the whole wait', () => {
   for (const l of [
     '1/2 óra múlva tea',
-    'két és fél óra múlva hívni anyát',
-    '2 és fél óra múlva hívni anyát',
-    '1-2 óra múlva hívni anyát',
-    'tea 5–10 perc múlva',
     'egy vagy két óra múlva séta',
+    'egy és negyed óra múlva tea',
+    '5-10-15 perc múlva tea',
+    '2-3 nap múlva hívni anyát',
+    'két és fél nap múlva hívni anyát',
   ])
     p(l, { text: l, day: '', time: '', rep: '', rel: false, unsure: true });
   p('fél óra múlva tea', { text: 'tea', rel: true });
   p('2 óra és 10 perc múlva tea', { text: 'tea', rel: true });
   p('Anna és Peti 10 perc múlva', { text: 'Anna és Peti', rel: true });
+});
+test('two and a half hours are counted whole', () => {
+  p('két és fél óra múlva hívni anyát', { text: 'hívni anyát', day: base, time: '14:30', rel: true, unsure: false });
+  p('hívni anyát 2 és fél óra múlva', { text: 'hívni anyát', time: '14:30', rel: true });
+  p('Három és fél óra múlva mosás', { text: 'mosás', time: '15:30', rel: true });
+  p('két és fél óra séta', { text: 'két és fél óra séta', time: '' });
+});
+test('of two waits the earlier one counts, so it is never late', () => {
+  p('10-15 perc múlva tea', { text: 'tea', day: base, time: '12:10', rel: true, unsure: false });
+  p('tea 5–10 perc múlva', { text: 'tea', time: '12:05', rel: true });
+  p('1-2 óra múlva hívni anyát', { text: 'hívni anyát', time: '13:00', rel: true });
+  p('tíz-tizenöt perc múlva tea', { text: 'tea', time: '12:10', rel: true });
+  p('1,5-2 óra múlva mosás', { text: 'mosás', time: '13:30', rel: true });
+  p('fél-egy óra múlva mosás', { text: 'mosás', time: '12:30', rel: true });
+  p('2-2 és fél óra múlva mosás', { text: 'mosás', time: '14:00', rel: true });
+  p('10-15 perc séta', { text: '10-15 perc séta', time: '' });
 });
 test('one time or another is not guessed', () => {
   for (const l of ['fogorvos holnap 5 vagy 6-kor', 'holnap 5-6-kor fogorvos', 'dentist tomorrow 5 or 6pm'])
